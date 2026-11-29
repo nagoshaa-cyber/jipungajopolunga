@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Не дай ферментеру здохнути</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: аркада для інженера — смішно, але процес справжній
+   IDEA: операторський пульт біогазового заводу вночі
+   PICTURE: живий розріз ферментера, газгольдер, КГУ, факел
+   COLOUR and TYPE: бетонна ніч, метан-бірюза, аварійний помаранч; Russo One + Manrope
+   LAYOUT: сцена 1.618 : пульт 1, відступи 8/13/21/34 */
+:root{color-scheme:dark;--bg:#111417;--pan:#1a1f24;--pan2:#22282e;--line:#2f373f;--ink:#e9eef2;--mut:#8d99a4;--gas:#4fe3c1;--ok:#5fd38d;--warn:#f0b64a;--bad:#ff5a4e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+header{display:flex;align-items:center;gap:21px;padding:13px 21px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font:400 24px/1.05 "Russo One",Manrope,sans-serif;margin:0}
+h1 b{color:var(--gas);font-weight:400}
+.st{display:flex;flex-direction:column;line-height:1.2}
+.st b{font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.st small{color:var(--mut);font-size:12px}
+.sp{margin-left:auto;display:flex;gap:5px}
+button{background:var(--pan2);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:6px 13px;font:600 14px Manrope,sans-serif;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--mut)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gas);outline-offset:2px}
+button.on{background:#174a3e;border-color:var(--gas)}
+button.red{background:#4a1d1a;border-color:var(--bad)}
+button:disabled{opacity:.4;cursor:not-allowed}
+main{display:grid;grid-template-columns:minmax(0,1.618fr) minmax(0,1fr);gap:21px;padding:21px;max-width:1500px;margin:0 auto}
+@media(max-width:980px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:13px;padding:13px}
+.scene{position:relative;aspect-ratio:1.618/1;border-radius:8px;overflow:hidden}
+.scene canvas{position:absolute;inset:0;width:100%;height:100%}
+.gs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:13px}
+@media(max-width:520px){.gs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.g{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.g .l{font-size:12px;color:var(--mut)}
+.g .v{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.g.w .v{color:var(--warn)}.g.b .v{color:var(--bad)}
+.bar{height:6px;background:var(--pan2);border-radius:3px;position:relative;margin-top:5px;overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0;background:rgba(95,211,141,.28)}
+.bar s{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:var(--ink);border-radius:2px}
+h2{font:400 15px "Russo One",Manrope,sans-serif;margin:13px 0 8px;color:var(--mut)}
+h2:first-child{margin-top:0}
+.row{display:grid;grid-template-columns:8.5em minmax(0,1fr) 5.2em;gap:8px;align-items:center;margin:5px 0}
+.row span{font-size:14px}.row output{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--gas);height:28px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns button{flex:1 1 auto}
+#faults:empty::before{content:"Все працює. Поки що.";color:var(--mut);font-size:14px}
+#faults .f{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;border:1px solid var(--bad);border-radius:8px;margin-bottom:8px;background:#2a1715}
+#faults .f.r{border-color:var(--warn);background:#2a2415}
+#log{height:180px;overflow-y:auto;font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+#log p{margin:0 0 3px}#log time{color:var(--mut);margin-right:5px;font-variant-numeric:tabular-nums}
+#log .bad{color:var(--bad)}#log .warn{color:var(--warn)}#log .ok{color:var(--ok)}
+.ov{position:fixed;inset:0;background:rgba(8,10,12,.82);display:grid;place-items:center;padding:21px;z-index:9}
+.ov[hidden]{display:none}
+.box{max-width:560px;background:var(--pan);border:1px solid var(--line);border-radius:13px;padding:34px}
+.box h3{font:400 32px/1.05 "Russo One",Manrope,sans-serif;margin:0 0 13px;text-wrap:balance}
+.box ul{padding-left:20px;margin:13px 0 21px}.box li{margin:3px 0}
+.box .big{font:400 40px "Russo One",sans-serif;color:var(--gas)}
+.note{font-size:13px;color:var(--mut)}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Не дай ферментеру <b>здохнути</b></h1>
+  <div class="st"><small>День / година</small><b id="clock">Д1 00:00</b></div>
+  <div class="st"><small>Каса</small><b id="money">0 ₴</b></div>
+  <div class="st"><small>Вироблено</small><b id="mwh">0 МВт·год</b></div>
+  <div class="st"><small>На вулиці</small><b id="amb">0 °C</b></div>
+  <div class="sp" role="group" aria-label="Швидкість">
+    <button data-sp="0" title="Пауза (пробіл)">⏸</button>
+    <button data-sp="1">×1</button>
+    <button data-sp="3" class="on">×3</button>
+    <button data-sp="8">×8</button>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <div class="scene"><canvas id="cv"></canvas></div>
+    <div class="gs" id="gs"></div>
+  </section>
+
+  <section class="card">
+    <h2>Подача субстрату</h2>
+    <div class="row"><span>Силос, т/добу</span><input id="silage" type="range" min="0" max="60" step="1"><output id="o-silage"></output></div>
+    <div class="row"><span>Гній, т/добу</span><input id="manure" type="range" min="0" max="60" step="1"><output id="o-manure"></output></div>
+    <h2>Тепло і газ</h2>
+    <div class="row"><span>Обігрів</span><input id="heat" type="range" min="0" max="100" step="1"><output id="o-heat"></output></div>
+    <div class="row"><span>Навантаження КГУ</span><input id="load" type="range" min="30" max="100" step="1"><output id="o-load"></output></div>
+    <div class="btns">
+      <button id="b-mixer">Мішалки</button>
+      <button id="b-dbc">Повітря DBC</button>
+      <button id="b-flare">Факел</button>
+      <button id="b-chp">Пуск КГУ</button>
+    </div>
+    <h2>Хімія і сервіс</h2>
+    <div class="btns">
+      <button id="b-soda">Сода +буфер · 15 тис</button>
+      <button id="b-foam">Антипіна · 8 тис</button>
+      <button id="b-to">ТО КГУ · 40 тис, 4 год</button>
+    </div>
+    <h2>Аварії</h2>
+    <div id="faults"></div>
+    <h2>Журнал оператора</h2>
+    <div id="log" aria-live="polite"></div>
+  </section>
+</main>
+
+<div class="ov" id="start">
+  <div class="box">
+    <h3>Ти — оператор біогазового заводу</h3>
+    <p>Ферментер живий. Бактерії їдять силос і гній, видають біогаз, когенератор робить з нього гроші. Твоя задача — щоб усе це не зупинилось.</p>
+    <ul>
+      <li>Тримай <b>37–43 °C</b>. Обігрів іде з тепла КГУ, без неї тільки резервний котел.</li>
+      <li>Стеж за <b>FOS/TAC</b>. Перегодуєш силосом — кислоти ростуть, pH падає, ферментер скисне. Гній дає буфер, але й сірководень.</li>
+      <li>Газгольдер не має порожніти (КГУ стане) і не має переповнюватись (газ піде в небо).</li>
+      <li>H₂S вбиває двигун. Повітря на DBC його знімає.</li>
+      <li>Аварії будуть. Чим довше живеш, тим частіше.</li>
+    </ul>
+    <button id="go" class="on">Запустити завод</button>
+    <p class="note">Одна секунда на ×1 — одна година заводу. Пробіл — пауза. Модель спрощена, цифри ігрові.</p>
+  </div>
+</div>
+<div class="ov" id="over" hidden>
+  <div class="box">
+    <h3 id="ov-t">Кінець</h3>
+    <p id="ov-r"></p>
+    <div class="big" id="ov-s"></div>
+    <p id="ov-rec" class="note"></p>
+    <button id="again" class="on">Ще раз</button>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const bell=(x,o,w)=>Math.max(0,1-((x-o)/w)**2);
+const fmt=n=>Math.round(n).toLocaleString('uk-UA');
+const GMAX=3000;
+let s,speed=3,acc=0,last=performance.now(),running=false;
+
+function fresh(){return{hour:0,money:200000,kwh:0,S:115,VFA:2.8,TAC:12,T:40,G:1400,H2S:220,foam:0,crust:0,wear:.08,
+ chpOn:true,chpCool:0,toH:0,mixer:true,dbc:true,flare:false,silage:28,manure:20,heat:45,load:90,
+ f:{mixer:{st:'ok',t:0},dbc:{st:'ok',t:0}},screw:0,sour:0,frost:0,foamEv:0,spike:0,
+ acidH:0,coldH:0,vented:false,pH:7.5,prod:0,power:0,amb:5,over:false}}
+
+const logEl=$('log');
+function log(cls,msg){const d=Math.floor(s.hour/24)+1,h=String(s.hour%24).padStart(2,'0');
+ const p=document.createElement('p');p.className=cls;p.innerHTML=`<time>Д${d} ${h}:00</time>`;p.append(msg);
+ logEl.prepend(p);while(logEl.children.length>60)logEl.lastChild.remove();}
+
+function trip(msg){if(!s.chpOn)return;s.chpOn=false;s.chpCool=2;log('bad',msg);}
+
+const EVENTS=[
+ {w:3,ok:()=>s.f.mixer.st==='ok',run:()=>{s.f.mixer.st='broken';log('bad','Мішалка M2 стала — редуктор гуде і не крутить');}},
+ {w:2,ok:()=>s.f.dbc.st==='ok',run:()=>{s.f.dbc.st='broken';log('bad','Компресор DBC вибив по тепловому захисту');}},
+ {w:2,ok:()=>s.screw<=0,run:()=>{s.screw=8;log('warn','Шнек дозатора забився камінням — 8 год без подачі');}},
+ {w:2,ok:()=>s.sour<=0,run:()=>{s.sour=24;log('warn','Відкрили новий бурт силосу — кислий як лимон');}},
+ {w:2,ok:()=>s.frost<=0,run:()=>{s.frost=48;log('warn','Йде мороз: мінус 12 до прогнозу на дві доби');}},
+ {w:2,ok:()=>s.foamEv<=0,run:()=>{s.foamEv=14;log('warn','Ферментер почав пінитись');}},
+ {w:2,ok:()=>s.spike<=0,run:()=>{s.spike=12;log('warn','Привезли курячий послід замість гною — H₂S полізе вгору');}},
+ {w:2,ok:()=>s.chpOn,run:()=>trip('КГУ аварійно стала: пропуски запалювання')},
+ {w:1,ok:()=>true,run:()=>{s.money+=20000;log('ok','Директор виписав премію за стабільну роботу: +20 000 ₴');}},
+];
+function event(){const day=s.hour/24;if(Math.random()>0.008+day*0.0007)return;
+ const av=EVENTS.filter(e=>e.ok());let r=Math.random()*av.reduce((a,e)=>a+e.w,0);
+ for(const e of av){if((r-=e.w)<=0){e.run();return;}}}
+
+function tick(){
+ s.hour++;const day=s.hour/24;
+ let amb=5-13*Math.sin(2*Math.PI*day/50);if(s.frost>0){amb-=12;s.frost--;}s.amb=amb;
+ const mixOK=s.mixer&&s.f.mixer.st==='ok',dbcOK=s.dbc&&s.f.dbc.st==='ok';
+ const feed=s.screw<=0;if(s.screw>0)s.screw--;
+ const sil=feed?s.silage/24:0,man=feed?s.manure/24:0;
+ s.S+=sil+man*.35;
+ s.VFA+=sil*.004*(s.sour>0?5:1);if(s.sour>0)s.sour--;
+ s.TAC+=man*.045-s.TAC*.0022;
+ s.T+=s.heat/100*.38*(s.chpOn?1:.35)-(s.T-amb)*.0045-(sil+man)*.004;
+ const mixF=mixOK?1:.55;
+ const r=s.VFA/Math.max(.5,s.TAC);
+ s.pH=clamp(r>.25?7.6-2.2*(r-.25):7.6+.8*(.25-r),5.5,8.2);
+ const inh=clamp((s.pH-6.2)/.8,0,1);
+ const hyd=.012*s.S*bell(s.T,40,14)*mixF;s.S=Math.max(0,s.S-hyd);s.VFA+=hyd*.05;
+ const meth=.09*s.VFA/(1+s.VFA)*bell(s.T,40,8)*inh*(.6+.4*mixF);s.VFA=Math.max(0,s.VFA-meth);
+ s.crust=clamp(s.crust+(mixOK?-.03:.012),0,1);
+ s.foam=clamp(s.foam+Math.max(0,(s.S-160)/60)*.02+(s.foamEv>0?.035:0)-.006,0,1);if(s.foamEv>0)s.foamEv--;
+ s.prod=meth*4200*(1-s.crust*.5);s.G+=s.prod;
+ s.H2S=Math.max(0,s.H2S+man*30+sil*5+(s.spike>0?45:0)-s.H2S*(.03+(dbcOK?.12:0)));if(s.spike>0)s.spike--;
+ if(s.flare)s.G-=Math.min(s.G,200);
+ // ремонти
+ for(const k in s.f){const x=s.f[k];if(x.st==='repair'&&--x.t<=0){x.st='ok';log('ok',k==='mixer'?'Сервісник приїхав і полагодив мішалку':'Компресор DBC знову качає');}}
+ if(s.toH>0&&--s.toH===0){s.wear=Math.max(0,s.wear-.35);log('ok','ТО КГУ зроблено: свічки, масло, клапани');}
+ s.power=0;
+ if(s.chpOn){const need=s.load/100*280;
+  if(s.G>=need){s.G-=need;s.power=s.load/100*600;s.kwh+=s.power;s.money+=s.power*5.2;}
+  else trip('Газу не вистачило — КГУ стала');
+  s.wear+=.0004+Math.max(0,s.H2S-500)/1.5e5;
+  if(s.chpOn&&Math.random()<.002*s.wear*5)trip('КГУ стала: перегрів охолоджувальної рідини');
+  if(s.chpOn&&s.foam>=1){trip('Піна залила газопровід — КГУ стала, чистка 30 000 ₴');s.money-=30000;s.foam=.55;}
+ }else if(s.chpCool>0)s.chpCool--;
+ if(s.G>GMAX){s.G=GMAX;s.money-=400;if(!s.vented){s.vented=true;log('warn','Газгольдер повний — газ травить через запобіжний клапан');}}else s.vented=false;
+ s.money-=sil*1200+man*150;
+ s.acidH=s.pH<6.3?s.acidH+1:Math.max(0,s.acidH-2);
+ s.coldH=s.T<30?s.coldH+1:Math.max(0,s.coldH-2);
+ if(s.acidH===6)log('bad','pH нижче 6,3 — бактерії помирають. Сода і менше силосу!');
+ if(s.coldH===6)log('bad','Ферментер холоне нижче 30 °C');
+ if(s.wear>=1)return end('Двигун КГУ вбило','Сірководень і знос доїли двигун. Капремонт заводу не по кишені.');
+ if(s.acidH>=24)return end('Ферментер скис','Добу з pH нижче 6,3 метаногени не пережили. Тепер тільки вивантажувати й запускати заново.');
+ if(s.coldH>=36)return end('Ферментер замерз','Півтори доби нижче 30 °C — процес зупинився.');
+ if(s.money<-300000)return end('Банкрут','Каса пішла в мінус на 300 тисяч. Директор забрав ключі від операторської.');
+ event();
+}
+
+function end(t,r){s.over=true;running=false;
+ const mwh=s.kwh/1000,days=s.hour/24;let rec=0;
+ try{rec=+localStorage.getItem('ferm-rec')||0;if(mwh>rec)localStorage.setItem('ferm-rec',mwh.toFixed(1));}catch(e){}
+ $('ov-t').textContent=t;$('ov-r').textContent=r;
+ $('ov-s').textContent=`${mwh.toFixed(1)} МВт·год за ${days.toFixed(1)} діб`;
+ $('ov-rec').textContent=mwh>rec?'Новий рекорд!':`Рекорд: ${rec.toFixed(1)} МВт·год`;
+ $('over').hidden=false;}
+
+// ---------- пульт ----------
+const GAUGES=[
+ {k:'T',l:'Температура',u:'°C',min:20,max:55,z:[37,43],d:1},
+ {k:'pH',l:'pH',u:'',min:5.8,max:8.2,z:[7,7.8],d:2},
+ {k:'ft',l:'FOS/TAC',u:'',min:0,max:1,z:[.15,.4],d:2},
+ {k:'S',l:'Органіка в ферментері',u:'т',min:0,max:250,z:[80,160],d:0},
+ {k:'G',l:'Газгольдер',u:'м³',min:0,max:GMAX,z:[500,2500],d:0},
+ {k:'prod',l:'Біогаз',u:'м³/год',min:0,max:450,z:[200,400],d:0},
+ {k:'H2S',l:'H₂S',u:'ppm',min:0,max:2000,z:[0,450],d:0},
+ {k:'foam',l:'Піна',u:'%',min:0,max:100,z:[0,40],d:0,m:100},
+ {k:'wear',l:'Знос КГУ',u:'%',min:0,max:100,z:[0,60],d:0,m:100},
+];
+$('gs').innerHTML=GAUGES.map(g=>`<div class="g" id="g-${g.k}"><div class="l">${g.l}</div><div class="v"></div><div class="bar"><i style="left:${(g.z[0]-g.min)/(g.max-g.min)*100}%;width:${(g.z[1]-g.z[0])/(g.max-g.min)*100}%"></i><s></s></div></div>`).join('');
+const gEls=GAUGES.map(g=>{const e=$('g-'+g.k);return{g,e,v:e.querySelector('.v'),m:e.querySelector('s')}});
+
+const SL={silage:'т',manure:'т',heat:'%',load:'%'};
+for(const k in SL){$(k).addEventListener('input',e=>{s[k]=+e.target.value;$('o-'+k).textContent=s[k]+' '+SL[k];});}
+$('b-mixer').onclick=()=>{s.mixer=!s.mixer;};
+$('b-dbc').onclick=()=>{s.dbc=!s.dbc;};
+$('b-flare').onclick=()=>{s.flare=!s.flare;};
+$('b-chp').onclick=()=>{if(!s.chpOn&&s.chpCool<=0&&s.G>300&&s.toH<=0){s.chpOn=true;log('ok','КГУ запущено');}};
+$('b-soda').onclick=()=>{s.TAC+=2.5;s.money-=15000;log('','Засипали соду: +буфер');};
+$('b-foam').onclick=()=>{s.foam=Math.max(0,s.foam-.5);s.foamEv=Math.max(0,s.foamEv-8);s.money-=8000;log('','Залили антипіну');};
+$('b-to').onclick=()=>{if(s.toH>0)return;s.money-=40000;s.toH=4;if(s.chpOn){s.chpOn=false;}s.chpCool=4;log('','КГУ зупинено на ТО');};
+$('faults').addEventListener('click',e=>{const k=e.target.dataset.fix;if(!k)return;const x=s.f[k];if(x.st!=='broken')return;
+ x.st='repair';x.t=k==='mixer'?6:3;s.money-=k==='mixer'?25000:12000;log('','Викликали сервіс');});
+document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>setSpeed(+b.dataset.sp));
+function setSpeed(v){speed=v;document.querySelectorAll('[data-sp]').forEach(b=>b.classList.toggle('on',+b.dataset.sp===v));}
+let prevSp=3;
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'&&e.target.tagName!=='BUTTON'){e.preventDefault();if(speed){prevSp=speed;setSpeed(0)}else setSpeed(prevSp);}});
+
+let faultKey='';
+function ui(){
+ const d=Math.floor(s.hour/24)+1;$('clock').textContent=`Д${d} ${String(s.hour%24).padStart(2,'0')}:00`;
+ $('money').textContent=fmt(s.money)+' ₴';$('money').style.color=s.money<0?'var(--bad)':'';
+ $('mwh').textContent=(s.kwh/1000).toFixed(1)+' МВт·год';$('amb').textContent=s.amb.toFixed(0)+' °C';
+ const vals={...s,ft:s.VFA/Math.max(.5,s.TAC)};
+ for(const {g,e,v,m} of gEls){const x=vals[g.k]*(g.m||1);
+  v.textContent=x.toFixed(g.d).replace('.',',')+(g.u?' '+g.u:'');
+  m.style.left=clamp((x-g.min)/(g.max-g.min),0,1)*100+'%';
+  const span=g.z[1]-g.z[0],out=x<g.z[0]?(g.z[0]-x)/span:x>g.z[1]?(x-g.z[1])/span:0;
+  e.className='g'+(out>.6?' b':out>0?' w':'');}
+ const mixOK=s.f.mixer.st==='ok',dbcOK=s.f.dbc.st==='ok';
+ $('b-mixer').classList.toggle('on',s.mixer&&mixOK);$('b-dbc').classList.toggle('on',s.dbc&&dbcOK);$('b-flare').classList.toggle('on',s.flare);
+ const chp=$('b-chp');chp.classList.toggle('on',s.chpOn);chp.classList.toggle('red',!s.chpOn);
+ chp.textContent=s.chpOn?`КГУ ${fmt(s.power)} кВт`:s.toH>0?`ТО: ${s.toH} год`:s.chpCool>0?`Пуск через ${s.chpCool} год`:s.G<=300?'Мало газу для пуску':'Пуск КГУ';
+ chp.disabled=!s.chpOn&&(s.chpCool>0||s.G<=300||s.toH>0);$('b-to').disabled=s.toH>0;
+ const fk=['mixer','dbc'].map(k=>s.f[k].st+s.f[k].t).join()+s.screw;
+ if(fk!==faultKey){faultKey=fk;const out=[];
+  for(const [k,n,c,h] of [['mixer','Мішалка M2','25 тис',6],['dbc','Компресор DBC','12 тис',3]]){const x=s.f[k];
+   if(x.st==='broken')out.push(`<div class="f"><span>${n} не працює</span><button data-fix="${k}">Ремонт · ${c}, ${h} год</button></div>`);
+   if(x.st==='repair')out.push(`<div class="f r"><span>${n}: сервіс на заводі, ще ${x.t} год</span></div>`);}
+  if(s.screw>0)out.push(`<div class="f r"><span>Шнек чистять, подача стоїть ще ${s.screw} год</span></div>`);
+  $('faults').innerHTML=out.join('');}
+}
+function syncInputs(){for(const k in SL){$(k).value=s[k];$('o-'+k).textContent=s[k]+' '+SL[k];}}
+
+// ---------- сцена ----------
+const cv=$('cv'),cx=cv.getContext('2d');let W=800,H=494,bubbles=[],smoke=[],snow=[],ang=0;
+function fit(){const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;cx.setTransform(r.width*dpr/W,0,0,r.height*dpr/H,0,0);}
+const ro=new ResizeObserver(fit);ro.observe(cv);
+for(let i=0;i<70;i++)snow.push({x:Math.random()*W,y:Math.random()*H,v:.3+Math.random()*.7});
+
+function draw(dt){
+ const c=cx,amb=s.amb,cold=clamp((10-amb)/20,0,1);
+ const sky=c.createLinearGradient(0,0,0,H);sky.addColorStop(0,`hsl(${210-cold*10},${30-cold*15}%,${9+cold*6}%)`);sky.addColorStop(1,`hsl(200,20%,${16+cold*8}%)`);
+ c.fillStyle=sky;c.fillRect(0,0,W,H);
+ c.fillStyle=cold>.6?'#cfd8de':'#1c2420';c.fillRect(0,432,W,62);c.fillStyle='#262d33';c.fillRect(0,430,W,4);
+ // бункер-дозатор
+ c.fillStyle='#3a434b';c.beginPath();c.moveTo(22,300);c.lineTo(96,300);c.lineTo(84,370);c.lineTo(34,370);c.fill();
+ c.fillStyle='#7a6a3a';c.fillRect(28,292,62,10);
+ c.fillStyle=s.screw>0?'#ff5a4e':'#59636c';c.fillRect(58,370,74,10);
+ c.fillStyle='#8d99a4';c.font='600 12px Manrope';c.fillText('Дозатор',30,392);
+ // ферментер
+ const X=130,Y=250,FW=300,FH=180,dome=26+s.G/GMAX*92;
+ const mem=c.createLinearGradient(0,Y-dome,0,Y);mem.addColorStop(0,'#c9d3cf');mem.addColorStop(1,'#7f8b87');
+ c.fillStyle=mem;c.beginPath();c.ellipse(X+FW/2,Y,FW/2+4,dome,0,Math.PI,0);c.fill();
+ c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=2;c.beginPath();c.ellipse(X+FW/2,Y,FW/2-18,dome-12,0,Math.PI*1.15,Math.PI*1.55);c.stroke();
+ c.fillStyle='#5c656c';c.fillRect(X-6,Y,FW+12,FH);
+ c.fillStyle='#0e1215';c.fillRect(X+14,Y+10,FW-28,FH-20);
+ const hue=clamp((s.pH-6)/1.5,0,1)*80+20,lvl=Y+40;
+ const liq=c.createLinearGradient(0,lvl,0,Y+FH);liq.addColorStop(0,`hsl(${hue},45%,30%)`);liq.addColorStop(1,`hsl(${hue},40%,14%)`);
+ c.fillStyle=liq;c.fillRect(X+14,lvl,FW-28,Y+FH-10-lvl);
+ if(s.crust>.02){c.fillStyle='#6b5232';c.fillRect(X+14,lvl,FW-28,3+s.crust*12);}
+ if(s.foam>.02){c.fillStyle='#e8ecea';const fh=s.foam*32;for(let i=0;i<18;i++){c.beginPath();c.arc(X+22+i*15.5,lvl-fh/2+Math.sin(i*2.3+ang)*2,fh/2+5,0,7);c.fill();}}
+ const rate=s.prod/300*dt*.06;for(let i=0;i<rate*3;i++)if(Math.random()<rate)bubbles.push({x:X+24+Math.random()*(FW-48),y:Y+FH-14,r:1.5+Math.random()*3});
+ c.fillStyle='rgba(79,227,193,.75)';bubbles=bubbles.filter(b=>{b.y-=dt*.05*(1+b.r/3);b.x+=Math.sin(b.y/9)*.3;c.beginPath();c.arc(b.x,b.y,b.r,0,7);c.fill();return b.y>lvl+4;});
+ // мішалка
+ const mixOK=s.mixer&&s.f.mixer.st==='ok';if(mixOK)ang+=dt*.012;
+ c.save();c.translate(X+60,Y+FH-50);c.fillStyle=s.f.mixer.st==='ok'?'#b9c3ca':'#ff5a4e';
+ for(let i=0;i<3;i++){c.rotate(Math.PI*2/3);c.beginPath();c.ellipse(0,-11,4,11,0,0,7);c.fill();}c.restore();
+ c.fillStyle='#b9c3ca';c.fillRect(X-6,Y+FH-54,66,6);
+ // термометр
+ const tf=clamp((s.T-20)/35,0,1);c.fillStyle='#22282e';c.fillRect(X+FW-34,Y+20,12,120);
+ c.fillStyle=s.T<37||s.T>43?'#f0b64a':'#ff7a5a';c.fillRect(X+FW-31,Y+137-tf*114,6,tf*114);
+ c.fillStyle='#e9eef2';c.font='800 16px Manrope';c.fillText(s.T.toFixed(1)+'°',X+FW-80,Y+34);
+ c.fillStyle='#e9eef2';c.font='400 17px "Russo One",Manrope';c.fillText('ФЕРМЕНТЕР 1',X+18,Y+FH-18);
+ // газопровід
+ c.strokeStyle='#d9b24a';c.lineWidth=6;c.beginPath();c.moveTo(X+FW/2,Y-dome+6);c.lineTo(X+FW/2,Y-dome-8);c.lineTo(600,Y-dome-8);c.lineTo(600,330);c.stroke();
+ c.beginPath();c.moveTo(485,Y-dome-8);c.lineTo(485,200);c.stroke();
+ // DBC
+ c.fillStyle=s.f.dbc.st==='ok'?(s.dbc?'#2f6f61':'#3a434b'):'#7a2b25';c.fillRect(520,Y-dome+4,44,28);
+ c.fillStyle='#e9eef2';c.font='600 11px Manrope';c.fillText('DBC',530,Y-dome+22);
+ // факел
+ c.fillStyle='#59636c';c.fillRect(480,140,10,62);
+ if(s.flare){const fl=10+Math.random()*8;const g=c.createRadialGradient(485,128,2,485,128,fl+12);g.addColorStop(0,'#fff2b0');g.addColorStop(.5,'#ff9b3a');g.addColorStop(1,'rgba(255,90,40,0)');c.fillStyle=g;c.beginPath();c.ellipse(485,130-fl/3,9,fl+10,0,0,7);c.fill();}
+ c.fillStyle='#8d99a4';c.font='600 12px Manrope';c.fillText('Факел',466,226);
+ // КГУ
+ c.fillStyle='#2d6b58';c.fillRect(560,330,200,100);c.fillStyle='#24584a';for(let i=0;i<9;i++)c.fillRect(570+i*21,340,10,80);
+ c.fillStyle='#59636c';c.fillRect(726,250,14,80);
+ if(s.chpOn&&Math.random()<dt*.02)smoke.push({x:733,y:248,r:6,a:.5});
+ smoke=smoke.filter(p=>{p.y-=dt*.03;p.x+=dt*.012;p.r+=dt*.01;p.a-=dt*.0005;c.fillStyle=`rgba(200,210,215,${Math.max(0,p.a)})`;c.beginPath();c.arc(p.x,p.y,p.r,0,7);c.fill();return p.a>0;});
+ c.fillStyle='#111417';c.fillRect(578,350,120,40);c.fillStyle=s.chpOn?'#4fe3c1':'#ff5a4e';c.font='800 18px Manrope';
+ c.fillText(s.chpOn?fmt(s.power)+' кВт':'СТОП',588,377);
+ c.fillStyle='#e9eef2';c.font='400 15px "Russo One",Manrope';c.fillText('КГУ',712,418);
+ // газгольдер %
+ c.fillStyle='#111417cc';c.fillRect(X+FW/2-46,Y-dome/2-12,92,24);c.fillStyle='#e9eef2';c.font='800 14px Manrope';c.textAlign='center';
+ c.fillText(Math.round(s.G/GMAX*100)+'% газу',X+FW/2,Y-dome/2+5);c.textAlign='left';
+ if(amb<0){c.fillStyle='rgba(255,255,255,.8)';for(const f of snow){f.y+=f.v*dt*.05;f.x+=Math.sin(f.y/30)*.3;if(f.y>H){f.y=0;f.x=Math.random()*W;}c.fillRect(f.x,f.y,2,2);}}
+}
+
+function loop(now){const dt=Math.min(100,now-last);last=now;
+ if(running&&speed){acc+=dt/1000*speed;let n=0;while(acc>=1&&n<20&&!s.over){acc-=1;tick();n++;}}
+ draw(running?dt*(speed?Math.min(speed,3):0):0);ui();requestAnimationFrame(loop);}
+
+function start(){s=fresh();syncInputs();logEl.innerHTML='';faultKey='';bubbles=[];acc=0;
+ log('ok','Зміна прийнята. Ферментер 40 °C, КГУ в роботі.');running=true;$('start').hidden=true;$('over').hidden=true;}
+$('go').onclick=start;$('again').onclick=start;
+s=fresh();syncInputs();fit();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
