@@ -73,6 +73,12 @@ td,th{padding:5px 3px;border-bottom:1px solid var(--line);text-align:left}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 tr.tot td{font-weight:800;border-bottom:0}
 .pos{color:var(--ok)}.neg{color:var(--bad)}
+.adv{border-left:4px solid var(--mut);background:var(--bg);border-radius:0 8px 8px 0;padding:8px 13px;margin-bottom:8px}
+.adv.bad{border-color:var(--bad)}.adv.warn{border-color:var(--warn)}.adv.info{border-color:#5aa8ff}.adv.ok{border-color:var(--ok)}
+.adv b{display:block;font-size:15px}.adv p{margin:3px 0;font-size:14px;color:#c4ccd3}.adv p span{color:var(--mut)}
+details summary{cursor:pointer;color:var(--gas);font-size:14px;padding:5px 0}
+.chain ul{padding-left:18px;margin:5px 0;font-size:14px;color:#c4ccd3}.chain li{margin:5px 0}
+.g{cursor:help}
 #log{height:220px;overflow-y:auto;font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
 #log p{margin:0 0 3px}#log time{color:var(--mut);margin-right:5px;font-variant-numeric:tabular-nums}
 #log .bad{color:var(--bad)}#log .warn{color:var(--warn)}#log .ok{color:var(--ok)}
@@ -121,6 +127,24 @@ a{color:var(--gas)}
   </div>
 
   <div>
+    <section class="card">
+      <h2>Порадник оператора</h2>
+      <div id="adv"></div>
+      <details class="chain"><summary>Як усе на заводі пов’язано</summary>
+        <ul>
+          <li><b>Силос → кислоти → метан.</b> Бактерії спершу розкладають силос на кислоти, потім метаногени роблять з кислот газ. Метаногени повільні: перегодуєш, і кислоти накопичуються.</li>
+          <li><b>Гній → буфер і сірководень.</b> Гній дає мало газу, але тримає TAC, тобто захищає від закисання. Водночас він піднімає H₂S.</li>
+          <li><b>FOS/TAC — головний показник біології.</b> 0,15–0,4 — норма. Вище — кислоти перемагають буфер, pH падає.</li>
+          <li><b>Тепло ↔ КГУ.</b> КГУ гріє ферментери, тепло тримає метаногенів, ті дають газ для КГУ. Зупинилась КГУ — коло крутиться у зворотний бік, тому потрібен котел.</li>
+          <li><b>Усе з запізненням.</b> Зміна подачі відгукується в газі через 2–4 доби, температура міняється на десяті частки градуса за годину. Різкі рішення роблять гірше.</li>
+          <li><b>Газгольдер — це буфер для РДН.</b> Притримав газ у дешеві години, спалив у вечірній пік — заробив більше. Більший газгольдер — більше маневру.</li>
+          <li><b>Мішалки → кірка і піна.</b> Без перемішування на поверхні росте кірка, газ гірше виходить.</li>
+          <li><b>H₂S → знос КГУ.</b> Повітря в газгольдер знімає частину, DBC — майже весь. Біометан без DBC не працює.</li>
+          <li><b>Дигестат ↔ сезони.</b> Вивозити на поля можна з березня по листопад. Лагуни мають пережити зиму. Дигестат на полях дає більший урожай силосу.</li>
+          <li><b>Біометан чи КГУ.</b> Біометан дорожчий, але газ, відданий на нього, не дає тепла. Тоді ферментери гріє котел, який теж їсть газ.</li>
+        </ul>
+      </details>
+    </section>
     <section class="card">
       <div class="tabs" role="tablist">
         <button data-tab="ctl" class="on">Керування</button>
@@ -272,8 +296,8 @@ function finish(s,c){const k=c.k;
  LOG('ok','АС-Інжгруп здали в експлуатацію: '+CAT[k].n);}
 function repairEq(s,k){if(s.eq[k]!=='broken')return;const r=EQ[k];s.eq[k]='repair';s.rep[k]=r[0];add(s,'Сервіс і ремонти',-r[1]);LOG('','Сервіс виїхав: '+r[2]);}
 function repairMix(s,i){const m=s.mix[i];if(m.st!=='broken')return;m.st='repair';m.t=10;add(s,'Сервіс і ремонти',-40000);LOG('','Сервіс виїхав на мішалку M'+(i+1));}
-function chpStart(s,i){const u=s.chp[i];if(u.st!=='stop'||u.cool>0)return;if(s.G<600){LOG('warn','Замало газу для пуску КГУ-'+(i+1));return;}u.st='run';u.manual=false;LOG('ok','КГУ-'+(i+1)+' запущено');}
-function chpStop(s,i){const u=s.chp[i];if(u.st!=='run')return;u.st='stop';u.manual=true;u.p=0;LOG('','КГУ-'+(i+1)+' зупинено вручну');}
+function chpStart(s,i){const u=s.chp[i];if(u.st!=='stop'||u.cool>0)return;if(s.G<600){LOG('warn','Замало газу для пуску КГУ-'+(i+1));return;}u.st='run';u.manual=false;u.why='';LOG('ok','КГУ-'+(i+1)+' запущено');}
+function chpStop(s,i){const u=s.chp[i];if(u.st!=='run')return;u.st='stop';u.manual=true;u.why='manual';u.p=0;LOG('','КГУ-'+(i+1)+' зупинено вручну');}
 function chpTO(s,i){const u=s.chp[i];if(u.st!=='run'&&u.st!=='stop')return;u.st='to';u.t=8;u.p=0;add(s,'Сервіс і ремонти',-120000);LOG('','КГУ-'+(i+1)+': планове ТО, 8 год');}
 function chpRepair(s,i){const u=s.chp[i];if(u.st!=='broken')return;u.st='repair';u.t=12;add(s,'Сервіс і ремонти',-80000);LOG('','Сервіс виїхав на КГУ-'+(i+1));}
 function chpOverhaul(s,i){const u=s.chp[i];if(u.st!=='worn'||s.money<3e6)return;u.st='overhaul';u.t=30*24;add(s,'Сервіс і ремонти',-3e6);LOG('','КГУ-'+(i+1)+' пішла на капремонт, 30 днів');}
@@ -314,8 +338,8 @@ function rollEvent(s){const p=.0045+Math.min(day(s),400)*.000008;if(Math.random(
  const av=EVENTS.filter(e=>e.ok(s));let r=Math.random()*av.reduce((a,e)=>a+e.w,0);for(const e of av)if((r-=e.w)<=0){e.go(s);return;}}
 
 function chpFail(s,u,i){const r=Math.random();u.p=0;
- if(r<.65){u.st='stop';u.cool=1;LOG('bad','КГУ-'+(i+1)+' аварійно стала: пропуски запалювання');}
- else if(r<.93){u.st='broken';LOG('bad','КГУ-'+(i+1)+' стала: потрібен виїзд сервісу');}
+ if(r<.65){u.st='stop';u.cool=1;u.why=s.foam>=1?'foam':(u.since>2000?'overdue':u.wear>.5?'wear':'misfire');LOG('bad','КГУ-'+(i+1)+' аварійно стала: пропуски запалювання');}
+ else if(r<.93){u.st='broken';u.why=s.H2S>500?'h2s':'fault';LOG('bad','КГУ-'+(i+1)+' стала: потрібен виїзд сервісу');}
  else{u.st='needpart';LOG('bad','КГУ-'+(i+1)+': пробило прокладку ГБЦ, деталь тільки з ЄС');}}
 
 function newDay(s){
@@ -376,7 +400,7 @@ function tick(s){
  s.crust=clamp(s.crust+(mix<.67?.01:-.02),0,1);
  s.foam=clamp(s.foam+(r>.5?(r-.5)*.03:0)+(s.ev.foam?.03:0)+(flood?.02:0)-.006,0,1);
  s.CH4=clamp(54-12*Math.max(0,r-.45),40,56);
- const prod=meth*Vf*.65*(1-.4*s.crust)*(s.foam>=1?.7:1);s.prod=prod;
+ const prod=meth*Vf*.65*(1-.4*s.crust)*(s.foam>=1?.7:1);s.prod=prod;if(hod===0){s.hist=(s.hist||[]).concat([[Math.round(prod),+s.T.toFixed(1),+(s.VFA/Math.max(.5,s.TAC)).toFixed(2)]]).slice(-7);}
  s.olr=(s.set.sil*.30+s.set.man*.064)*1000/Vf;
  // H2S
  s.H2Sraw=Math.max(0,s.H2Sraw+fs*4+fm*25+(s.ev.poultry?60:0)-s.H2Sraw*.05);
@@ -396,13 +420,13 @@ function tick(s){
    if(u.st==='to'){u.since=0;u.wear=Math.max(0,u.wear-.08);LOG('ok','КГУ-'+(i+1)+': ТО зроблено');}
    if(u.st==='overhaul'){u.wear=.05;u.since=0;LOG('ok','КГУ-'+(i+1)+' після капремонту');}
    if(u.st==='repair')LOG('ok','КГУ-'+(i+1)+' відремонтовано');
-   u.st='stop';u.manual=false;}
+   u.st='stop';u.manual=false;u.why='done';}
   if(u.st==='stop'&&!u.manual&&u.cool<=0&&s.b.auto&&s.set.autoStart&&s.G>GV*.25&&(grid||s.b.island)){u.st='run';LOG('ok','Автоматика запустила КГУ-'+(i+1));}
   u.p=0;if(u.st!=='run')return;
-  if(!grid&&!s.b.island){u.st='stop';u.cool=1;LOG('bad','КГУ-'+(i+1)+' впала разом з мережею');return;}
+  if(!grid&&!s.b.island){u.st='stop';u.cool=1;u.why='grid';LOG('bad','КГУ-'+(i+1)+' впала разом з мережею');return;}
   let L=load;if(!grid)L=.3;
   const need=L*CHP_KW*gasKwh;
-  if(s.G<need){u.st='stop';u.cool=1;LOG('bad','Низький тиск газу: КГУ-'+(i+1)+' стала');return;}
+  if(s.G<need){u.st='stop';u.cool=1;u.why='gas';LOG('bad','Низький тиск газу: КГУ-'+(i+1)+' стала');return;}
   if(s.foam>=1&&Math.random()<.05){chpFail(s,u,i);return;}
   s.G-=need;u.hrs++;u.since++;u.p=L*CHP_KW;P+=u.p;Qchp+=L*CHP_TH;
   u.wear+=.00003+Math.max(0,s.H2S-300)*3e-7+(u.since>2000?.0004:0);
@@ -449,6 +473,83 @@ function tick(s){
 }
 if(typeof module!=='undefined')module.exports={newGame,tick,CAT,EQ,build,canBuild,repairEq,repairMix,chpStart,chpTO,chpRepair,orderPart,chpOverhaul,soda,buySil,takeLoan,setLog:f=>LOG=f,V,dateOf,START_DOY,day,GH_V,LAG_V};
 
+// ===== ПОРАДНИК ОПЕРАТОРА =====
+const WHY={gas:'тиск газу впав: КГУ спалювала більше, ніж ферментери давали',grid:'зникла мережа, а острівного режиму немає',
+ misfire:'пропуски запалювання — звичайний збій',overdue:'прострочене ТО: свічки й масло вже не тягнуть',wear:'двигун зношений, збої частішають',
+ foam:'піна потрапила в газопровід',manual:'ти зупинив її вручну',done:'після ТО чи ремонту її треба запустити',h2s:'сірководень роз’їв деталі',fault:'технічна несправність'};
+function advise(){
+ const f=s.flow,Vf=V(s),GV=GH_V*s.b.gh,LV=LAG_V*s.b.lag,A=[],ft=s.VFA/Math.max(.5,s.TAC),gp=s.G/GV;
+ const run=s.chp.filter(u=>u.st==='run'),burn=run.reduce((a,u)=>a+u.p,0)*(1/(s.CH4*.1*.4))/1000*1000;
+ const hist=s.hist||[],d3=hist.length>=3?hist[hist.length-1][0]-hist[hist.length-3][0]:0;
+ const add=(lv,t,why,eff,act)=>A.push({lv,t,why,eff,act});
+ // температура
+ if(s.T<37){const c=[];if(!run.length)c.push('КГУ стоїть і не дає тепла');if(f.Qf<f.loss)c.push(`на ферментери йде ${fmt(f.Qf)} кВт, а втрати й підігрів холодного субстрату ${fmt(f.loss)} кВт`);if(s.amb<0)c.push('на вулиці мороз');if(!s.set.boiler||s.eq.boiler!=='ok')c.push('резервний котел не працює');
+  add(s.T<34?'bad':'warn','Ферментери холонуть: '+s.T.toFixed(1).replace('.',',')+' °C',c.join('; ')||'тепла менше, ніж втрат',
+  'Бактерії-метаногени працюють найкраще біля 40 °C. Холодніше — менше газу, а значить і менше тепла від КГУ. Це замкнене коло, і воно розкручується саме.',
+  (s.b.auto&&s.set.autoT?'Автотемпература вже гріє на максимум. ':'Підніми «Тепло на ферментери» вище за втрати. ')+(run.length?'':'Запусти КГУ. ')+'Тримай котел увімкненим як резерв.');}
+ else if(s.T>43)add('warn','Ферментери перегріваються: '+s.T.toFixed(1).replace('.',',')+' °C','тепла подаєш більше, ніж треба: '+fmt(f.Qf)+' кВт при втратах '+fmt(f.loss)+' кВт',
+  'Вище 43–45 °C мезофільні бактерії гинуть швидше, ніж холоднішої пори.','Зменш «Тепло на ферментери» або купи автоматику КВПіА.');
+ // біологія
+ if(ft>.4||s.pH<7){const c=[];if(s.olr>3.5)c.push(`органічне навантаження ${s.olr.toFixed(1).replace('.',',')} кг/м³·д — вище норми 3,5`);if(s.ev.sour)c.push('кислий бурт силосу');if(s.T<37)c.push('холодно, метаногени сповільнились');if(s.set.man<20)c.push('мало гною, а він дає буфер');if(s.mix.length&&f.mix<.7)c.push('мішалки стоять');
+  add(ft>.6||s.pH<6.7?'bad':'warn',`Ферментер закисає: FOS/TAC ${ft.toFixed(2).replace('.',',')}, pH ${s.pH.toFixed(2).replace('.',',')}`,c.join('; ')||'кислоти утворюються швидше, ніж їх з’їдають метаногени',
+  'FOS — це кислоти, TAC — буфер, який їх гасить. Коли кислот забагато, pH падає, метаногени гальмують, кислоти накопичуються ще швидше. Якщо не зупинити, ферментер «скисне» і газ впаде майже до нуля на тижні.',
+  'Зменш силос на 20–30 %, додай гною, засип соду. Результат буде видно через 1–3 доби, не чекай миттєвого ефекту.');}
+ else if(s.olr>3.6)add('warn','Перегодовуєш: '+s.olr.toFixed(1).replace('.',',')+' кг оСР/м³·д','подача органіки більша, ніж ферментери встигають переробити ('+fmt(s.set.sil)+' т силосу на '+fmt(Vf)+' м³)',
+  'Поки FOS/TAC у нормі, але кислоти вже накопичуються. Через кілька діб почнеться закисання.','Тримай навантаження в межах 2–3,5. Або зменш силос, або добудуй ферментер через АС-Інжгруп.');
+ else if(s.olr<1.6&&s.set.sil>0)add('info','Ферментери недогодовані','навантаження '+s.olr.toFixed(1).replace('.',',')+' кг оСР/м³·д',
+  'Біологія спокійна, але газу менше, ніж могло б бути.','Піднімай силос кроками по 5–10 т/добу і стеж за FOS/TAC. Біогаз відгукнеться через 2–4 доби.');
+ // газ
+ if(gp<.2&&run.length)add(gp<.08?'bad':'warn','Газгольдер порожніє: '+Math.round(gp*100)+' %',`КГУ спалює близько ${fmt(burn)} м³/год, а ферментери дають ${fmt(s.prod)} м³/год`,
+  'Коли газ закінчиться, КГУ зупиниться по низькому тиску. Тоді зникне і тепло для ферментерів.','Зараз знизь навантаження КГУ або зупини одну установку. Надовго — більше годувати, але ефект прийде за кілька діб.');
+ if(f.flare>0||s.vent)add(s.vent?'bad':'warn',s.vent?'Газ травить у небо':'Надлишок газу горить на факелі',`ферментери дають ${fmt(s.prod)} м³/год, а споживачі забирають менше`+(run.length<s.chp.length?'; не всі КГУ працюють':''),
+  'Кожен кубометр на факелі — це непродана електрика. Без факела газ іде через запобіжний клапан, а за це штраф.','Підніми навантаження КГУ, запусти КГУ, що стоять, або зменш подачу. Довгостроково: ще одна КГУ, біометан або більший газгольдер.');
+ // КГУ
+ s.chp.forEach((u,i)=>{const n='КГУ-'+(i+1);
+  if(u.st==='stop'&&u.why!=='manual')add('bad',n+' стоїть',WHY[u.why]||'зупинка',
+   'Немає продажу електрики і немає тепла на ферментери.',u.cool>0?'Зачекай '+u.cool+' год і натисни «Пуск».':s.G<600?'Спершу накопич газ: зменш навантаження інших КГУ, потім «Пуск».':'Натисни «Пуск» на вкладці «Керування». Автоматика КВПіА робить це сама.');
+  if(u.st==='broken')add('bad',n+': аварія',WHY[u.why]||'несправність','Поки не відремонтуєш, установка не працює.','Виклич сервіс на вкладці «Сервіс».');
+  if(u.st==='needpart')add('bad',n+': потрібна деталь з ЄС','пробило прокладку ГБЦ','Без деталі установка стоїть. Звичайна доставка — 9–12 днів з митницею, експрес — 4 дні, але вдвічі дорожче.','Замов деталь. Поки чекаєш, зменш подачу, щоб газ не йшов на факел.');
+  if(u.st==='worn')add('bad',n+': двигун вироблено','знос 100 %','Без капремонту установка не запуститься.','Капремонт: 3 млн ₴, 30 днів.');
+  if((u.st==='run'||u.st==='stop')&&2000-u.since<150)add(2000-u.since<0?'bad':'warn',n+(2000-u.since<0?': ТО прострочено':': скоро ТО'),fmt(u.since)+' мотогодин з останнього ТО, норма 2000',
+   'Після 2000 год знос росте вдесятеро швидше, аварії стають частими.','Зроби ТО в дешеві години РДН, тоді простій коштує менше.');});
+ // H2S
+ if(s.H2S>300){const c=[];if(s.set.man>30)c.push('багато гною в подачі');if(s.ev.poultry)c.push('курячий послід');if(!(s.set.air&&s.eq.air==='ok'))c.push('повітря в газгольдер не подається');if(s.b.dbc&&s.eq.dbc!=='ok')c.push('DBC стоїть');if(!s.b.dbc)c.push('немає DBC');
+  add(s.H2S>600?'bad':'warn','Сірководень '+fmt(s.H2S)+' ppm',c.join('; '),'H₂S роз’їдає двигун КГУ, знос росте. Біометановий модуль з таким газом не працює.',(!s.set.air?'Увімкни подачу повітря. ':s.eq.air!=='ok'?'Відремонтуй компресор повітря. ':'')+'Менше гною й посліду знижує H₂S. Надійно — '+(s.b.dbc?'тримати DBC у роботі.':'DBC через АС-Інжгруп.'));}
+ // перемішування
+ const mb=s.mix.filter(m=>m.st!=='ok').length;
+ if(mb||s.crust>.3)add(mb>=s.mix.length/2||s.crust>.5?'bad':'warn',(mb?mb+' мішалок не працює':'')+(s.crust>.3?(mb?', ':'')+'кірка '+Math.round(s.crust*100)+' %':''),'мішалки стоять, субстрат розшаровується',
+  'На поверхні росте кірка, газ гірше виходить, бактерії гірше контактують з їжею. Біогазу менше.','Відремонтуй мішалки на вкладці «Сервіс». Кірка розійдеться сама, коли мішалки запрацюють.');
+ if(s.foam>.4)add(s.foam>.75?'bad':'warn','Піна '+Math.round(s.foam*100)+' %',(s.ev.foam?'ферментери піняться':'')+(ft>.5?' кислоти зашкалюють':'')||'перегодовування',
+  'Якщо піна дійде до газопроводу, КГУ стане, потрібна буде чистка.','Залий піногасник і зменш подачу силосу.');
+ if(s.lvl>.015*Vf)add(s.lvl>.025*Vf?'bad':'warn','Рівень у ферментерах росте',s.eq.pump!=='ok'?'насос перекачки дигестату стоїть':'перекачка не встигає','Рідина може піти в газопровід: зупинка КГУ і чистка.','Відремонтуй насос. Поки він стоїть, зменш подачу.');
+ // сировина
+ if(s.eq.screw!=='ok'||(s.eq.loader!=='ok'&&!s.b.loader2)||s.doz<5)add(s.doz<5?'bad':'warn','Подача субстрату під загрозою',[s.eq.screw!=='ok'?'шнек дозатора заклинило':'',s.eq.loader!=='ok'&&!s.b.loader2?'навантажувач зламаний, дозатор ніхто не заповнює':'',s.doz<5?'дозатор майже порожній':''].filter(Boolean).join('; '),
+  'Без їжі бактерії за 2–3 доби дають помітно менше газу.','Ремонт на вкладці «Сервіс». Резервний навантажувач знімає цей ризик назавжди.');
+ const days=s.set.sil>0?s.sil/s.set.sil:999,doy=(START_DOY+day(s))%365,toHarv=(244-doy+365)%365;
+ if(days<toHarv&&days<40)add(days<10?'bad':'warn','Силосу вистачить на '+Math.floor(days)+' дн','до нового збору ще '+toHarv+' дн',
+  'Коли силос закінчиться, подача впаде до самого гною, газу стане втричі менше.','Купуй силос на ринку партіями, поки ціна нижча, або трохи зменш подачу. Оренда полів дасть більший урожай наступного збору.');
+ if(s.man>=590)add('info','Яма гною на фермі повна','гною приходить 40 т/добу, а ти забираєш '+fmt(s.set.man)+' т/добу','Ферма скаржиться, дешевий буфер пропадає.','Збільш подачу гною до 40 т/добу. Це ще й піднімає TAC.');
+ // лагуни
+ const inflow=(f.toLag||0)*24,lp=s.L/LV;
+ if(lp>.75){const m=dateOf(doy).m,winter=m>=10||m<=1;
+  add(lp>.92?'bad':'warn','Лагуни заповнені на '+Math.round(lp*100)+' %','приплив дигестату '+fmt(inflow)+' м³/добу'+(s.spreadOK?', а вивезення '+fmt(s.set.spread)+' м³/добу':', а вивозити зараз не можна'),
+  'Переповнення — штраф екоінспекції 150 тис ₴ щодоби.'+(winter?' Взимку вивозити на поля не можна, тож місце треба звільнити заздалегідь.':''),
+  s.spreadOK?'Вивози більше, поки поля приймають. Сепаратор зменшує приплив, нова лагуна дає запас.':'Зменш подачу, щоб зменшити приплив. Будуй лагуну або сепаратор.');}
+ else if(s.spreadOK&&lp>.35&&s.set.spread<inflow){const m=dateOf(doy).m;if(m>=8&&m<=10)add('info','Скоро зима, а лагуни наповнюються','вивозиш менше, ніж приходить','З грудня по лютий поля закриті, лагуни мусять пережити зиму.','Вивезення має бути більшим за приплив '+fmt(inflow)+' м³/добу, поки дозволено.');}
+ // електрика і гроші
+ if((f.exp||0)<0&&!s.ev.blackout)add('warn','Завод купує електрику з мережі','власні потреби '+fmt(f.own)+' кВт, а КГУ дають '+fmt(f.P)+' кВт','Купівля йде дорожче за ринкову ціну.','Запусти КГУ.');
+ if(s.money<300000)add(s.money<0?'bad':'warn','Каса майже порожня','витрати більші за виручку'+(run.length?'':' — КГУ не працюють'),'Нижче мінус 3 млн ₴ — банкрутство.','Візьми кредит на вкладці «Фінанси», відклади будівництво, запусти все, що продає.');
+ // підказки
+ if(!s.b.heatc&&(f.surplus||0)>400&&A.length<3)add('info','Тепло йде в повітря: '+fmt(f.surplus)+' кВт','КГУ дає більше тепла, ніж треба ферментерам','Це гроші, які ніхто не отримує.','Теплотраса до теплиці через АС-Інжгруп продає це тепло.');
+ if(!(s.b.auto&&s.set.autoP)&&A.length<3){const pr=s.price.today,h=s.h%24,sorted=[...pr].sort((a,b)=>a-b);
+  if(pr[h]<=sorted[6]&&gp<.7&&s.set.load>70)add('info','Зараз дешева година РДН',fmt(pr[h])+' ₴/МВт·год, а ввечері буде до '+fmt(Math.max(...pr)),'Газ, спалений зараз, приносить у кілька разів менше, ніж увечері.','Знизь навантаження КГУ, накопич газ, а ввечері дай 100 %. Автоматика КВПіА робить це сама.');
+  else if(pr[h]>=sorted[18]&&s.set.load<100&&gp>.2)add('info','Зараз дорога година РДН',fmt(pr[h])+' ₴/МВт·год','Кожен кВт·год зараз коштує найбільше за добу.','Дай КГУ 100 %, поки є газ у газгольдері.');}
+ if(d3<-60&&!A.some(a=>a.lv!=='info'))add('warn','Біогаз падає третю добу',`мінус ${fmt(-d3)} м³/год за 2 доби`,'Щось у біології пішло не так ще кілька днів тому. Наслідки видно із запізненням.','Перевір FOS/TAC, температуру й мішалки. Не міняй подачу різко.');
+ const o={bad:0,warn:1,info:2};A.sort((a,b)=>o[a.lv]-o[b.lv]);return A;}
+function advHtml(A){if(!A.length)return '<div class="adv ok"><b>Усе в нормі</b><p>Біологія стабільна, газ іде в продаж. Можна думати про розвиток на вкладці «АС-Інжгруп».</p></div>';
+ const one=a=>`<div class="adv ${a.lv}"><b>${esc(a.t)}</b><p><span>Чому:</span> ${esc(a.why)}</p><p><span>Чим загрожує:</span> ${esc(a.eff)}</p><p><span>Що робити:</span> ${esc(a.act)}</p></div>`;
+ return A.slice(0,3).map(one).join('')+(A.length>3?`<details><summary>Ще ${A.length-3}</summary>${A.slice(3).map(one).join('')}</details>`:'');}
+
 // ===== ІНТЕРФЕЙС =====
 const $=id=>document.getElementById(id);
 const fmt=n=>Math.round(n).toLocaleString('uk-UA');
@@ -478,6 +579,7 @@ const GA=[
  {k:'crustP',l:'Плаваюча кірка',u:'%',min:0,max:100,z:[0,30],d:0},
 ];
 $('gs').innerHTML=GA.map(g=>`<div class="g" id="g-${g.k}"><div class="l">${g.l}</div><div class="v"></div><div class="bar"><i></i><s></s></div></div>`).join('');
+const TIPS={"T": "Мезофільний режим: найкраще 38–42 °C. Холодніше — менше газу.", "pH": "Кислотність. Падає, коли кислоти перемагають буфер.", "ft": "Кислоти / буфер. Норма 0,15–0,4. Вище — закисання.", "olr": "Скільки органіки на кожен м³ ферментера за добу. Норма 2–3,5.", "lv": "Росте, коли насос перекачки не відводить дигестат.", "gp": "Запас газу. Порожній — КГУ стане, повний — газ на факел.", "prod": "Скільки газу дають ферментери зараз.", "CH4": "Падає, коли біологія закисає. Менше метану — більше газу на кВт·год.", "H2S": "Сірководень після очистки. Вище 300 ppm — знос КГУ.", "lp": "Місце під дигестат. Взимку вивозити не можна.", "foamP": "Піна від перегодовування. Дійде до газопроводу — зупинка КГУ.", "crustP": "Росте, коли мішалки стоять."};GA.forEach(g=>$('g-'+g.k).title=TIPS[g.k]||'');
 const gEl=GA.map(g=>{const e=$('g-'+g.k);return{g,e,v:e.querySelector('.v'),i:e.querySelector('i'),m:e.querySelector('s')};});
 $('rdn').innerHTML=Array.from({length:24},()=>'<i></i>').join('');const rdnBars=[...$('rdn').children];
 
@@ -570,6 +672,7 @@ function ui(){
  put('chps',chpSig(),chpHtml());
  if(!$('t-build').hidden){put('blist',buildSig(),buildHtml());put('queue',s.q.map(c=>Math.ceil(c.left/24)).join(),queueHtml());}
  if(!$('t-srv').hidden){put('faults',JSON.stringify(s.eq)+JSON.stringify(s.rep)+s.mix.map(m=>m.st+m.t).join()+chpSig(),faultsHtml());put('parts',s.parts.map(p=>p.left+''+p.held).join(),partsHtml());}
+ put('adv',JSON.stringify(advA=advise()),advHtml(advA));
  if(!$('t-fin').hidden)put('fin',day(s)+'|'+Object.keys(s.tot).length,finHtml());
  $('loan-hint').textContent=`Борг ${fmtM(s.loan)} з 20 млн. Відсотки 0,06 % на добу, списуються щоночі.`;
  const nf=Object.values(s.eq).filter(x=>x==='broken').length+s.mix.filter(m=>m.st==='broken').length+s.chp.filter(u=>['broken','needpart','worn'].includes(u.st)).length;
@@ -685,7 +788,7 @@ function draw(){
 }
 
 // ---------- цикл ----------
-let uiT=0;
+let uiT=0,advA=[];
 function loop(now){const dt=Math.min(100,now-last);last=now;
  if(running&&speed&&s&&!s.over){acc+=dt/1000*speed;let n=0;while(acc>=1&&n<200&&!s.over){acc-=1;tick(s);n++;}
   if(day(s)!==lastDaySaved){lastDaySaved=day(s);save();}
