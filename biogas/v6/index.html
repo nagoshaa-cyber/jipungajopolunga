@@ -64,6 +64,19 @@ img.i{image-rendering:pixelated;display:block}
 #place{position:fixed;left:6px;right:6px;bottom:calc(env(safe-area-inset-bottom) + 80px);padding:8px;display:flex;gap:6px;align-items:center;z-index:4}
 #place[hidden]{display:none}#place p{flex:1;margin:0;font-size:15px}#place button{padding:10px 12px;font-size:16px}
 #place .go{background:#2e6a36;box-shadow:inset 2px 2px 0 #5aa862,inset -2px -2px 0 #1a3a1e}
+#b-plan{position:fixed;right:0;top:calc(env(safe-area-inset-top) + 178px);writing-mode:vertical-rl;padding:10px 4px;font-size:15px;letter-spacing:2px;z-index:3;color:var(--yel)}
+#b-plan.done{color:var(--grn)}
+#plan{position:fixed;right:0;top:calc(env(safe-area-inset-top) + 150px);width:min(280px,74vw);max-height:calc(100dvh - 330px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:8px;z-index:4}
+#plan[hidden]{display:none}
+#plan h3{margin:0 0 4px;font-size:17px;color:var(--yel);display:flex;justify-content:space-between;align-items:center}
+#plan h3 button{padding:2px 8px}
+#plan .st{display:flex;gap:6px;align-items:flex-start;padding:5px 4px;margin-bottom:3px;font-size:14px;width:100%;text-align:left}
+#plan .st i{font-style:normal;width:16px;flex:none;text-align:center}
+#plan .st b{font-weight:400;display:block}#plan .st small{display:block;color:var(--mut);font-size:12px;margin-top:1px}
+#plan .st.ok b{color:var(--grn)}#plan .st.bld b{color:var(--org)}#plan .st.next{outline:2px solid var(--yel)}
+#plan .pbar{height:8px;background:#22231f;border:2px solid #0e0e0c;margin:4px 0 6px}#plan .pbar i{display:block;height:100%;background:var(--grn)}
+#plan .tip{font-size:13px;color:var(--ink);margin:6px 0 0;padding-left:8px;border-left:2px solid var(--yel)}
+.leg{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:13px;color:var(--mut);margin-top:6px}.leg span{display:flex;align-items:center;gap:4px}.leg img{width:14px;height:14px;image-rendering:pixelated}
 /* вікна */
 #ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:8px;z-index:9}
 #ov[hidden]{display:none}
@@ -137,6 +150,8 @@ input[type=range]::-moz-range-thumb{width:20px;height:22px;background:var(--yel)
   <button id="alarm" hidden title="Аварії"><span>0</span></button>
  </div>
 </div>
+<button id="b-plan" class="sl">ПЛАН</button>
+<div id="plan" class="px" hidden></div>
 <div id="log"></div>
 <div id="speeds" class="px" hidden></div>
 <div id="place" class="px" hidden><p></p><button class="sl go" id="pl-ok">Будувати</button><button class="sl" id="pl-x">×</button></div>
@@ -644,7 +659,7 @@ function tick(st){
   const co=cnt(st,'co2');if(co)add(st,'CO2',intake*Math.min(1,co/BM.length)*(1-st.CH4/100)*1.98/1000*.85*4500);}
  // факел
  let flare=0;const FL=all(st,'flare').some(work);if(st.G>.95*GV&&FL){flare=Math.min(st.G-.88*GV,800);st.G-=flare;}
- st.vent=false;if(st.G>GV){st.G=GV;st.vent=true;add(st,'Штрафи',-2500);if(hod%6===0)LOG('warn','Газ травить через запобіжний клапан: потрібен факел або більше КГУ');}
+ st.vent=false;if(st.G>GV){st.G=GV;st.vent=true;if(!st.objs.some(o=>o.t==='flare'&&o.st==='build'))add(st,'Штрафи',-2500);if(hod%6===0)LOG('warn','Газ травить через запобіжний клапан: потрібен факел або більше КГУ');}
  st.G=Math.max(0,st.G);
  // електрика
  const solar=cnt(st,'solar')*(hod>=8&&hod<18?Math.max(0,Math.sin(Math.PI*(hod-6)/12))*100*(.6+.4*Math.cos(2*Math.PI*(doy-172)/365)):0);
@@ -658,7 +673,10 @@ function tick(st){
  if(SEP&&Qout>0){solid=Qout*.14;toLag-=solid;add(st,'Тверда фракція',solid*220*(1+ST.dig/100));}
  st.L+=toLag;let spread=0;
  if(st.spreadOK&&hod>=7&&hod<19){spread=Math.min(st.set.spread/12,st.L);st.L-=spread;st.spreadAcc+=spread;add(st,'Внесення дигестату',-spread*45);}
- const LV=all(st,'lag').reduce((a,o)=>a+o.opt.vol,0);st.LV=LV;if(st.L>LV){st.L=LV;st.lagOver=true;}
+ const LV=all(st,'lag').reduce((a,o)=>a+o.opt.vol,0);st.LV=LV;st.haul=0;
+ if(st.L>LV){const ex=st.L-LV;st.L=LV;const lagBuild=st.objs.some(o=>o.t==='lag'&&o.st==='build');
+  if(LV===0||lagBuild){st.haul=ex;add(st,'Тимчасовий вивіз дигестату',-ex*(st.spreadOK?45:90));if(hod===9&&!st.haulWarn){st.haulWarn=1;LOG('warn','Лагуни ще немає: дигестат вивозять бочками, '+(st.spreadOK?45:90)+' грн/м³. Збудуй лагуну');}}
+  else st.lagOver=true;}
  st.flow={loaded,fs,fm,Qout,toLag,solid,spread,prod:prodT,P,exp,own,Qchp,qc,qb,Qsold,surplus:surplus-Qsold,intake,bmOut,flare,price,kva,Dm};
  // наслідки
  for(const o of F){const e=o.fe;if(e.pH<6.4){e.acidH=(e.acidH||0)+1;if(e.acidH===12)LOG('bad',name(o)+': pH нижче 6,4, метаногени гинуть. Менше силосу, більше гною, сода');}else e.acidH=0;
@@ -774,6 +792,33 @@ function drawObj(o,px,py,thumb){
  if(t==='orc'){box('#7a8a6a','#566248');for(let i=4;i<W-4;i+=2)P(px+i,py+4,1,H-14,'#4a5a3a');return;}
  if(t==='heatp'){box('#9a4a3a','#6a3328');P(px+W-2,py+H/2,4,3,PAL.red);return;}
  box('#777','#555');}
+// --- значки стану на об'єктах ---
+function state(o){const t=o.t,f=s.flow||{};
+ if(o.st==='repair')return 'svc';
+ if(o.c){const u=o.c.st;if(u==='run')return 'ok';if(['to','repair','overhaul','waitpart'].includes(u))return 'svc';return 'idle';}
+ const pw=!s.noPower;
+ if(o.fe&&t==='ferm'){const e=o.fe;if(o.fe.mix.some(m=>m.st!=='ok'))return 'svc';if(!pw)return 'idle';if(e.T<35||e.pH<6.7||e.foam>.6||e.flood||e.roofT>0)return 'warn';return e.prod>5?'ok':'idle';}
+ if(['ferm','hydro','dos','recv','pump','sep','dbc','bios','chems','bm','co2'].includes(t)&&!pw)return 'idle';
+ if(t==='trench')return s.sil<1?'warn':'ok';
+ if(t==='dos')return s.doz<1?'warn':(f.fs>0?'ok':'idle');
+ if(t==='recv')return s.man<1?'warn':(f.fm>0?'ok':'idle');
+ if(t==='garage')return s.loading?'ok':'idle';
+ if(t==='pump')return f.Qout>0?'ok':'idle';
+ if(t==='lag')return s.LV&&s.L/s.LV>.9?'warn':'ok';
+ if(t==='flare')return f.flare>0?'ok':'idle';
+ if(t==='boiler')return f.qb>0?'ok':'idle';
+ if(t==='trafo')return pw?'ok':'warn';
+ if(t==='bm')return f.intake>0?'ok':'idle';
+ if(t==='sep')return f.solid>0?'ok':'idle';
+ if(t==='heatp')return f.Qsold>0?'ok':'idle';
+ if(t==='ctrl')return 'ok';
+ return 'ok';}
+const BADGE={ok:['#2e9a3e','#7af08a'],idle:['#55564f','#b4b2a4'],warn:['#c89a10','#ffe14d'],svc:['#c8661a','#ffb36a']};
+function badge(x,y,st){const[c,l]=BADGE[st];x=Math.round(x);y=Math.round(y);P(x-4,y-4,9,9,'#111');P(x-3,y-3,7,7,c);P(x-3,y-3,7,1,l);
+ if(st==='ok'){P(x-2,y,1,1,'#fff');P(x-1,y+1,1,1,'#fff');P(x,y,1,1,'#fff');P(x+1,y-1,1,1,'#fff');P(x+2,y-2,1,1,'#fff');}
+ else if(st==='idle'){P(x-2,y-2,2,5,'#eee');P(x+1,y-2,2,5,'#eee');}
+ else if(st==='warn'){P(x,y-2,1,3,'#111');P(x,y+2,1,1,'#111');}
+ else{const k=Math.floor(phase/10)%2;P(x-2,y+1-k,4,1,'#fff');P(x+1,y-2,2,2,'#fff');P(x,y-1,1,1,'#fff');}}
 function isNight(){const h=s.h%24;return h<6||h>=20;}
 function nightA(){const h=(s.h%24)+(acc||0);if(h>=7&&h<=18)return 0;if(h>=21||h<5)return .55;return h<7?(7-h)/2*.55:(h-18)/3*.55;}
 // --- труби між об'єктами ---
@@ -813,7 +858,7 @@ function weather(){const snow=s.amb<0,rain=s.ev.rain||(s.ev.storm&&!snow);if(!(r
 let selId=null,ghost=null;
 function drawWorld(dt){g=wx;buildBG();g.drawImage(bgc,0,0);drawPipes();
  const L=[...s.objs].sort((a,b)=>(a.y+a.h)-(b.y+b.h));for(const o of L)drawObj(o,o.x*TS,o.y*TS);
- for(const o of L){const st=stat(o);if(st==='bad')excl((o.x+o.w/2)*TS,o.y*TS-2);}
+ for(const o of L){const st=stat(o);if(st==='bad')excl((o.x+o.w/2)*TS,o.y*TS-2);else if(o.st!=='build')badge(o.x*TS+o.w*TS-3,o.y*TS-2,state(o));}
  if(ld.on)drawLoader(ld.x*TS,ld.y*TS-4,ld.dir,ld.full);
  stepSprite(op,dt,6);drawOperator(op.x*TS,op.y*TS-6,op.dir,op.path.length?Math.floor(op.walk*8)%2:0);
  const so=s.objs.find(o=>o.id===selId);if(so){const x=so.x*TS-2,y=so.y*TS-2,w=so.w*TS+4,h=so.h*TS+4,c=PAL.yel;[[x,y],[x+w-5,y],[x,y+h-5],[x+w-5,y+h-5]].forEach(([a,b],i)=>{P(a,b+(i>1?4:0),5,1,c);P(a+(i%2?4:0),b,1,5,c);});}
@@ -1037,7 +1082,7 @@ function bagItem(k){if(k==='money'){showJournal('fin');return;}if(k==='sil'){con
  <div class="btns">${it.use?btn('Використати',()=>useItem(k),'go',!(s.inv[k]>0)||!has(s,'ferm')):''}${btn('Купити 1',()=>{if(!buyItem(k))toast(invUsed(s)>=invCap(s)?'Склад повний':'Не вистачає коштів');else SFX('coin');})}${btn('Назад',()=>showBag())}</div>`,sig:(s.inv[k]||0)+''+Math.round(s.money/1e4)}));}
 // --- журнал: фінанси, РДН, порадник, кредит ---
 let jtab='adv';
-const FINORDER=['Електроенергія','Тепло','Біометан','CO2','Тверда фракція','Інше','Премії за завдання','Силос (свій урожай)','Силос (закупівля)','Гній','Власні потреби','Персонал і постійні','Сервіс і ремонти','Хімія','Паливо котла','Склад','Внесення дигестату','Штрафи','Відсотки кредиту','Погашення кредиту','Будівництво','Покращення'];
+const FINORDER=['Електроенергія','Тепло','Біометан','CO2','Тверда фракція','Інше','Премії за завдання','Силос (свій урожай)','Силос (закупівля)','Гній','Власні потреби','Персонал і постійні','Сервіс і ремонти','Хімія','Паливо котла','Склад','Внесення дигестату','Тимчасовий вивіз дигестату','Штрафи','Відсотки кредиту','Погашення кредиту','Будівництво','Покращення'];
 function advise(){const A=[],F=all(s,'ferm'),f=s.flow||{};const add1=(l,t)=>A.push({l,t});
  if(!s.objs.length)add1('warn','Майданчик порожній. Почни з траншеї, дозатора, ферментера, КГУ і трансформаторної підстанції.');
  if(s.objs.length&&!s.objs.some(o=>o.t==='trafo'))add1('bad','Немає трансформаторної підстанції: без мережі не крутяться мішалки й не працюють КГУ.');
@@ -1106,6 +1151,46 @@ function hud(){const F=all(s,'ferm');const hp=F.length?F.reduce((a,o)=>a+healthO
  const na=advise().filter(a=>a.l==='bad').length;const jb=$('b-jr');let dot=jb.querySelector('em');if(!dot){dot=document.createElement('em');jb.appendChild(dot);}dot.textContent=na||'';dot.hidden=!na;
  $('dt').textContent=s.plant+' · '+$('dt').textContent;}
 $('buffs').onclick=e=>{const b=e.target.closest('[data-t]');if(b)toast(b.dataset.t);};
+// --- план запуску (праворуч) ---
+const PLAN=[
+ {t:'ferm',need:2,n:'Два ферментери',w:'Будуються найдовше, 35–60 днів. Замовляй першими.'},
+ {t:'trafo',n:'Трансформаторна підстанція',w:'Без мережі не крутяться мішалки й насоси, а КГУ нікуди видавати струм.'},
+ {t:'flare',n:'Факел',w:'Газ піде вже за тиждень після запуску ферментера. Без факела і КГУ — штраф за викид.'},
+ {t:'recv',n:'Приймальний резервуар',w:'Ферма везе 40 т гною на добу. Гній дає буфер і запускає біологію.'},
+ {t:'trench',n:'Силосна траншея',w:'Свій силос буде тільки у вересні. До того купуй його в картці траншеї.'},
+ {t:'dos',n:'Дозатор',w:'Подає силос у ферментери рівними порціями.'},
+ {t:'garage',n:'Гараж і навантажувач',w:'Возить силос з траншеї в дозатор.'},
+ {t:'boiler',n:'Котельня',w:'Гріє ферментери до 40 °C на запуску, поки немає КГУ. Без газу палить куплене паливо.'},
+ {t:'pump',n:'Насосна дигестату',w:'Без неї рівень у ферментерах росте до переливу.'},
+ {t:'lag',n:'Лагуна',w:'Поки її немає, дигестат вивозять бочками за гроші, без штрафів.'},
+ {t:'chp',n:'КГУ',w:'Ось тут починається заробіток: електрика в мережу і тепло на ферментери.'},
+ {t:'ctrl',n:'Операторська з АСУ ТП',w:'Рівень 2 (SCADA) сам тримає температуру і пускає КГУ.'}];
+const PLAN2=[
+ {t:'lab',n:'Лабораторія',w:'Покаже FOS/TAC: видно, коли ферментер почне закисати.'},
+ {t:'store',n:'Склад запчастин',w:'Тримай ремкомплекти, щоб не чекати деталь тижнями.'},
+ {t:'dbc',n:'Очистка газу від H2S',w:'DBC, хімічний чи біологічний скрубер. Двигуни житимуть довше.',alt:['dbc','bios','chems']},
+ {t:'heatp',n:'Теплопункт',w:'Продаж надлишкового тепла взимку.'}];
+const TIPS=['Почни з того, що будується найдовше: ферментери і КГУ.','Кредит: ліміт росте з кожним договором на будівництво.','КГУ запускай, коли в газгольдерах понад 400 м³ газу.','Силос додавай поступово, по 2–3 т на добу. Різко — закиснеш.','Червона аварія повертає швидкість на ×1. Лупа покаже, що сталося.'];
+let planOpen=null,planSig='';
+function planState(it){const ts=it.alt||[it.t],need=it.need||1;const built=s.objs.filter(o=>ts.includes(o.t)&&o.st!=='build').length,bld=s.objs.filter(o=>ts.includes(o.t)&&o.st==='build').length;
+ return built>=need?'ok':built+bld>=need?'bld':'no';}
+function planHtml(){const st1=PLAN.map(planState),done1=st1.filter(x=>x==='ok').length,stage2=done1===PLAN.length;
+ const list=stage2?PLAN2:PLAN,sts=stage2?PLAN2.map(planState):st1,nx=sts.findIndex(x=>x==='no');
+ const miss=list.filter((it,i)=>sts[i]==='no').reduce((a,it)=>{const ts=it.alt||[it.t],have=s.objs.filter(o=>ts.includes(o.t)).length;return a+oprice(it.t,T[it.t].def)*Math.max(1,(it.need||1)-have);},0);
+ const room=Math.max(0,loanLimit(s)-s.loan),dn=sts.filter(x=>x==='ok').length;
+ let h=`<h3><span>${stage2?'Далі: розвиток':'План запуску'}</span><button class="sl" id="pl-close">×</button></h3><div class="pbar"><i style="width:${Math.round(dn/list.length*100)}%"></i></div><div class="note">${dn} з ${list.length}${miss?` · ще ≈ ${fM(miss)}, доступно ${fM(Math.max(0,s.money)+room)} з кредитом`:''}</div>`;
+ h+=list.map((it,i)=>{const x=sts[i];return `<button class="sl st ${x==='ok'?'ok':x==='bld'?'bld':''} ${i===nx?'next':''}" data-plan="${it.t}"><i>${x==='ok'?`<img src="${badgeIcon('ok')}" style="width:14px;image-rendering:pixelated">`:x==='bld'?'…':i+1}</i><span><b>${it.n}${x==='bld'?' · будується':''}</b>${i===nx?`<small>${it.w}</small>`:''}</span></button>`;}).join('');
+ if(!stage2&&done1>=PLAN.length-2)h+='';
+ h+=`<div class="tip">${TIPS[Math.floor(day(s)/3)%TIPS.length]}</div>`;
+ h+=`<div class="leg"><span><img src="${badgeIcon('ok')}">працює</span><span><img src="${badgeIcon('idle')}">стоїть</span><span><img src="${badgeIcon('warn')}">увага</span><span><img src="${badgeIcon('svc')}">ремонт</span></div>`;
+ return{h,sig:sts.join()+stage2+Math.round(miss/1e6)+Math.round((s.money+room)/1e6)+Math.floor(day(s)/3),stage2};}
+function badgeIcon(st){const k='b'+st;if(iconCache[k])return iconCache[k];const c=document.createElement('canvas');c.width=9;c.height=9;const G0=g;g=c.getContext('2d');badge(4,4,st);g=G0;return iconCache[k]=c.toDataURL();}
+function drawPlan(force){if(!s)return;if(planOpen===null)planOpen=s.mode==='scratch'&&PLAN.some(it=>planState(it)!=='ok');
+ const r=planHtml();$('b-plan').classList.toggle('done',r.stage2);$('b-plan').hidden=planOpen;$('plan').hidden=!planOpen;
+ if(planOpen&&(force||r.sig!==planSig)){planSig=r.sig;$('plan').innerHTML=r.h;$('pl-close').onclick=()=>{planOpen=false;drawPlan(true);};}}
+$('b-plan').onclick=()=>{SFX('click');planOpen=true;drawPlan(true);};
+$('plan').addEventListener('click',e=>{const b=e.target.closest('[data-plan]');if(!b)return;SFX('click');const t0=b.dataset.plan,ex=s.objs.find(o=>o.t===t0);
+ if(planState(PLAN.concat(PLAN2).find(x=>x.t===t0))==='ok'&&ex){selId=ex.id;showInfo(ex);return;}const why=canPlace(s,t0);if(why){toast(why);return;}showConfig(t0);});
 // --- кнопки ---
 function setIcons(){$('b-jr').innerHTML=`<img class="i" src="${icon('book',3)}">`;$('b-menu').innerHTML=`<img class="i" src="${icon('menu',3)}">`;
  $('b-look').innerHTML=`<img class="i" src="${icon('mag',4)}">`;$('b-pult').innerHTML=`<small>Пульт</small><img class="i" src="${icon('pult',4)}">`;$('b-fix').innerHTML=`<small>Ремонт</small><img class="i" src="${icon('wrench',4)}">`;
@@ -1180,7 +1265,7 @@ function showStart(again){const el=$('start');el.hidden=false;running=!!s;const 
  let goal='5y';$('st-5y').onclick=()=>{goal='5y';$('st-5y').classList.add('on');$('st-free').classList.remove('on');};$('st-free').onclick=()=>{goal='free';$('st-free').classList.add('on');$('st-5y').classList.remove('on');};
  const seed=()=>{const v=$('st-seed').value.trim().toUpperCase();return/^[A-Z]{3}-[A-Z]{3}-[A-Z]{3}$/.test(v)?v:null;};
  const names=()=>{const n=$('st-name').value.trim()||'Оператор',p=$('st-plant').value.trim()||'Біогаз-1';try{localStorage.setItem('biogas6-name',n);localStorage.setItem('biogas6-plant',p);}catch(e){}return[n,p];};
- const go=st=>{s=st;el.hidden=true;running=true;bgKey='';op.x=12;op.y=20;op.path=[];ld.on=false;const c=s.objs.find(o=>o.t==='ctrl');if(c){op.x=c.x+1;op.y=c.y+c.h;}
+ const go=st=>{s=st;planOpen=null;planSig='';el.hidden=true;running=true;bgKey='';op.x=12;op.y=20;op.path=[];ld.on=false;const c=s.objs.find(o=>o.t==='ctrl');if(c){op.x=c.x+1;op.y=c.y+c.h;}
   logDirty=true;fit();defaultCam();hud();setSpeed(1);closeWin();if(!st.log.length){LOG('',st.mode==='quick'?'Завод на 1 МВт у роботі. Ферментери 40 °C, КГУ працює.':'Порожній майданчик. Молоток унизу: будуй перший об’єкт.');}save();};
  if(sv)$('st-cont').onclick=()=>go(sv);
  $('st-quick').onclick=()=>{const[n,p]=names();go(newGame('quick',seed(),n,p,goal));};$('st-new').onclick=()=>{const[n,p]=names();go(newGame('scratch',seed(),n,p,goal));};
@@ -1192,7 +1277,7 @@ function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;phase++;
  if(running&&s){const sp=(winFn&&winPause)||ghost||!$('start').hidden?0:speed;if(sp>0&&!s.over){acc+=dt*sp;let n=0;while(acc>=1&&n<12){tick(s);acc-=1;n++;if(speed===0||s.yearRep!=null||s.over)break;}if(acc>3)acc=0;}
   moveLoader(dt);
   if(day(s)!==lastDay){lastDay=day(s);save();}
-  hudT+=dt;if(hudT>.25){hudT=0;hud();renderWin();}drawLog();
+  hudT+=dt;if(hudT>.25){hudT=0;hud();renderWin();drawPlan();}drawLog();
   if(s.yearRep!=null&&!winPause){const y=s.yearRep;s.yearRep=null;showYear(y);}
   if(s.over&&!s.endShown&&!winPause){s.endShown=true;save();showEnd();}}
  if(s){drawWorld(dt);cx.fillStyle='#000';cx.fillRect(0,0,cv.width,cv.height);cx.imageSmoothingEnabled=false;
