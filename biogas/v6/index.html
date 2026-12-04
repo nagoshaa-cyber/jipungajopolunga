@@ -1080,7 +1080,7 @@ function showAlarms(){openWin('Аварії',()=>{const L=brokenList(s);let h=L.
  if(s.parts.length)h+='<div class="h3">Деталі в дорозі</div>'+s.parts.map(p=>{const o=s.objs.find(x=>x.id===p.id);return `<div class="row sl"><div class="t"><b>${o?esc(name(o)):''}</b><small>${partStage(p)}, ще ≈${Math.ceil(p.left/24)} дн</small></div></div>`;}).join('');
  return{html:h,sig:L.map(b=>b.n).join()+s.parts.map(p=>Math.ceil(p.left/24)).join()};});}
 // --- меню ---
-function showMenu(){openWin('Меню',()=>({html:`<div class="btns" style="flex-direction:column">${btn(SND.on?'Звук: увімк.':'Звук: вимк.',()=>{SND.on=!SND.on;try{localStorage.setItem('biogas6-snd',SND.on?'1':'0');}catch(e){}})}${btn('Як грати',()=>showHelp())}${btn('Книга рекордів',()=>showRecords())}${btn('Нова гра',()=>{closeWin();showStart(true);},'rd')}<a class="sl" style="padding:9px 10px;color:inherit;text-decoration:none;display:block" href="../">Усі версії гри</a></div>
+function showMenu(){openWin('Меню',()=>({html:`<div class="btns" style="flex-direction:column">${btn(SND.on?'Звук: увімк.':'Звук: вимк.',()=>{SND.on=!SND.on;try{localStorage.setItem('biogas6-snd',SND.on?'1':'0');}catch(e){}})}${btn('Як грати',()=>showHelp())}${btn('Книга рекордів',()=>showRecords())}${btn('Надіслати поточний результат',()=>submitNow())}${btn('Нова гра',()=>{closeWin();showStart(true);},'rd')}<a class="sl" style="padding:9px 10px;color:inherit;text-decoration:none;display:block" href="../">Усі версії гри</a></div>
  <p class="note">Збереження автоматичне, раз на добу гри. Сид заводу: ${s.seed}.</p>`,sig:''+SND.on}),true);}
 function showHelp(){openWin('Як грати',()=>({html:`<p>Ти оператор біогазового заводу. Будуєш його з окремих об’єктів, кожен налаштовуєш сам, і тримаєш біологію живою.</p>
 <div class="h3">Будівництво</div><p>Молоток унизу. Обери об’єкт, налаштуй комплектацію стрілками ‹ ›, домовся з АС-Інжгруп і постав на майданчик. Мінімальний завод: траншея, навантажувач, дозатор, ферментер, КГУ, трансформаторна підстанція, насосна, лагуна, факел.</p>
@@ -1125,21 +1125,46 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.code===
 // --- збереження ---
 function save(){try{localStorage.setItem(KEY,JSON.stringify(s));}catch(e){}}
 function load(){try{const t=localStorage.getItem(KEY);if(!t)return null;const st=JSON.parse(t);if(!st||st.v!==6)return null;const d=newGame('scratch','AAA-AAA-AAA');for(const k of['name','plant','goal','goals','ys','nBad','nFix','cleanD','maxLoan'])if(st[k]==null)st[k]=d[k];if(!st.ys.length)st.ys=[snap(st)];return st;}catch(e){return null;}}
-// --- рекорди ---
-const RKEY='biogas-records-6';
-function getRec(){try{return JSON.parse(localStorage.getItem(RKEY)||'[]');}catch(e){return[];}}
-function addRec(st,res){const L=getRec();const sn=snap(st);L.push({n:st.name,p:st.plant,seed:st.seed,mode:st.mode,res,y:Math.round(day(st)/365*10)/10,cap:Math.round(capital(st)),mwh:Math.round(st.kwh/1000),bm:Math.round(st.bmTot),r:rank(st),g:Object.keys(st.goals).length,at:new Date().toLocaleDateString('uk-UA')});
- L.sort((a,b)=>b.cap-a.cap);try{localStorage.setItem(RKEY,JSON.stringify(L.slice(0,50)));}catch(e){}return L.findIndex(x=>x.seed===st.seed&&x.n===st.name&&x.cap===Math.round(capital(st)))+1;}
-function recHtml(hl){const L=getRec();if(!L.length)return '<p class="note">Поки порожньо. Рекорд записується, коли кампанія з п’яти років закінчується або завод банкрутує.</p>';
- return L.slice(0,20).map((r,i)=>`<div class="row sl" style="${i+1===hl?'outline:2px solid #ffe14d':''}"><div class="big" style="width:34px;color:${i<3?'#ffe14d':'#b4b2a4'}">${i+1}</div><div class="t"><b>${esc(r.n)} · ${esc(r.p)}</b><small>${r.res==='bank'?'Банкрутство':r.res==='done'?'Кампанія 5 років':'Вільна гра'} · ${String(r.y).replace('.',',')} р. · ${fmt(r.mwh)} МВт·год${r.bm?' · '+fmt(r.bm)+' м³ біометану':''} · рів. ${r.r} · завдань ${r.g}</small><small>Сид ${r.seed} · ${r.mode==='quick'?'швидкий старт':'з нуля'} · ${r.at}</small></div><div class="pr">${fM(r.cap)}</div></div>`).join('');}
-function showRecords(hl,back){openWin('Книга рекордів',()=>({html:`<p class="note">Місце рахується за капіталом: каса − кредит + 70 % вартості заводу. Записи зберігаються на цьому пристрої. Щоб змагатися з колегами чесно, грайте з однаковим сидом.</p>`+recHtml(hl)+(back?`<div class="btns">${btn('Назад',back)}</div>`:''),sig:'r'}),true);}
+// --- рекорди: на пристрої і спільна онлайн-таблиця ---
+const RKEY='biogas-records-6',PKEY='biogas-pending-6';
+let BOARD={url:'https://json.extendsclass.com/bin/df7e5116f555',key:'biogas6-acgroup'},board=null,boardSt='',boardAt=0;
+fetch('board.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.url)BOARD=j;}).catch(()=>{});
+const ls=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')||d;}catch(e){return d;}};
+const lsw=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
+function getRec(){return ls(RKEY,[]);}
+function cleanRec(r){if(!r||typeof r!=='object')return null;const S=(x,n)=>String(x==null?'':x).slice(0,n),N=x=>isFinite(+x)?+x:0;
+ return{id:S(r.id,16),n:S(r.n,18),p:S(r.p,22),seed:S(r.seed,11),mode:r.mode==='quick'?'quick':'scratch',res:['bank','done','prog'].includes(r.res)?r.res:'prog',y:N(r.y),cap:Math.round(N(r.cap)),mwh:Math.round(N(r.mwh)),bm:Math.round(N(r.bm)),r:N(r.r),g:N(r.g),at:S(r.at,12)};}
+function mkRec(st,res){return cleanRec({id:Math.random().toString(36).slice(2,12),n:st.name,p:st.plant,seed:st.seed,mode:st.mode,res,y:Math.round(day(st)/365*10)/10,cap:capital(st),mwh:st.kwh/1000,bm:st.bmTot,r:rank(st),g:Object.keys(st.goals).length,at:new Date().toLocaleDateString('uk-UA')});}
+function addRec(st,res){const r=mkRec(st,res),L=getRec();L.push(r);L.sort((a,b)=>b.cap-a.cap);lsw(RKEY,L.slice(0,50));const P=ls(PKEY,[]);P.push(r);lsw(PKEY,P);syncBoard(true);return{id:r.id,place:L.findIndex(x=>x.id===r.id)+1};}
+async function loadBoard(){const r=await fetch(BOARD.url,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();return(Array.isArray(j.records)?j.records:[]).map(cleanRec).filter(Boolean);}
+let syncing=false;
+async function syncBoard(force){if(syncing)return;if(!force&&Date.now()-boardAt<20000&&board)return;syncing=true;boardSt='Оновлюю…';renderWin(true);
+ try{let L=await loadBoard();const P=ls(PKEY,[]);
+  if(P.length){const ids=new Set(L.map(x=>x.id));for(const r of P)if(!ids.has(r.id))L.push(r);L.sort((a,b)=>b.cap-a.cap);L=L.slice(0,200);
+   const w=await fetch(BOARD.url,{method:'PUT',headers:{'Content-Type':'application/json','Security-key':BOARD.key},body:JSON.stringify({game:'biogas-tycoon-6',records:L})});
+   if(!w.ok)throw new Error('запис: HTTP '+w.status);lsw(PKEY,[]);}
+  board=L;boardAt=Date.now();boardSt='';}
+ catch(e){boardSt='Немає зв’язку з онлайн-таблицею. Записи з цього пристрою відправляться пізніше.';}
+ syncing=false;renderWin(true);}
+addEventListener('online',()=>syncBoard(true));setTimeout(()=>{if(ls(PKEY,[]).length)syncBoard(true);},3000);
+const RESN={bank:'Банкрутство',done:'Кампанія 5 років',prog:'Гра триває'};
+let rtab='net',rseed=false;
+function recRows(L,hl){if(!L.length)return '<p class="note">Поки порожньо. Запис з’являється, коли кампанія з п’яти років закінчується, завод банкрутує, або коли ти сам надсилаєш поточний результат з меню.</p>';
+ return L.slice(0,30).map((r,i)=>`<div class="row sl" style="${r.id===hl?'outline:2px solid #ffe14d':''}"><div class="big" style="width:34px;color:${i<3?'#ffe14d':'#b4b2a4'}">${i+1}</div><div class="t"><b>${esc(r.n)} · ${esc(r.p)}</b><small>${RESN[r.res]} · ${String(r.y).replace('.',',')} р. · ${fmt(r.mwh)} МВт·год${r.bm?' · '+fmt(r.bm)+' м³ біометану':''} · рів. ${r.r} · завдань ${r.g}</small><small>Сид ${esc(r.seed)} · ${r.mode==='quick'?'швидкий старт':'з нуля'} · ${esc(r.at)}</small></div><div class="pr">${fM(r.cap)}</div></div>`).join('');}
+function showRecords(hl,back){if(rtab==='net')syncBoard();openWin('Книга рекордів',()=>{const pend=ls(PKEY,[]).length;
+ let L=rtab==='net'?(board||[]):getRec();if(rseed&&s)L=L.filter(r=>r.seed===s.seed);
+ const h=`<div class="tabs"><button class="sl ${rtab==='net'?'on':''}" data-a="${act(()=>{rtab='net';syncBoard();})}">Усі гравці</button><button class="sl ${rtab==='loc'?'on':''}" data-a="${act(()=>{rtab='loc';})}">Цей пристрій</button>${s?`<button class="sl ${rseed?'on':''}" data-a="${act(()=>{rseed=!rseed;})}">Тільки сид ${esc(s.seed)}</button>`:''}</div>
+ <p class="note">Місце рахується за капіталом: каса − кредит + 70 % вартості заводу. Щоб змагатися чесно, грайте з однаковим сидом.${pend?' Чекають відправки: '+pend+'.':''}</p>${boardSt&&rtab==='net'?`<p style="color:#ffa63a">${esc(boardSt)}</p>`:''}
+ ${rtab==='net'&&!board&&!boardSt?'<p>Завантажую…</p>':recRows(L,hl)}<div class="btns">${rtab==='net'?btn('Оновити',()=>syncBoard(true)):''}${back?btn('Назад',back):''}</div>`;
+ return{html:h,sig:rtab+rseed+(board?board.length+board.map(r=>r.id).join():'-')+boardSt+pend};},true);}
+function submitNow(){if(!s)return;const r=addRec(s,s.over?(s.done?'done':'bank'):'prog');toast('Результат надіслано в книгу рекордів');showRecords(r.id);}
 // --- річний звіт і кінець гри ---
 function showYear(i){const a=s.ys[i-1],b=s.ys[i];if(!a||!b)return;const d=(k)=>b[k]-a[k];
  openWin('Рік '+i+' завершено',()=>({html:`<div class="kv"><span>Вироблено електрики</span><b>${fmt(d('kwh')/1000)} МВт·год</b>${d('bm')?`<span>Біометан</span><b>${fmt(d('bm'))} м³</b>`:''}<span>Виручка</span><b>${fM(d('rev'))}</b><span>Капітал</span><b class="${d('cap')>=0?'ok':'bad'}">${fM(b.cap)} (${d('cap')>=0?'+':''}${fM(d('cap'))})</b><span>Каса / кредит</span><b>${fM(b.money)} / ${fM(b.loan)}</b><span>Червоних аварій</span><b>${d('bad')}</b><span>Ремонтів</span><b>${d('fix')}</b><span>Завдань виконано</span><b>${Object.keys(s.goals).length} з ${GOALS.length}</b></div>
  <p>${d('cap')>=0?'Капітал росте. Власник задоволений.':'Капітал упав. Подивись фінанси в журналі: що з’їдає гроші.'}${s.goal==='5y'&&i<5?' До кінця кампанії '+(5-i)+' '+pl(5-i,'рік','роки','років')+'.':''}</p><div class="btns">${btn('Далі',()=>closeWin(),'go')}</div>`,sig:'y'}),true);}
-function showEnd(){const bank=!s.done;if(!s.recPlace)s.recPlace=s.goal==='5y'||bank?addRec(s,bank?'bank':'done'):0;const place=s.recPlace;SFX(bank?'alarm':'done');
- openWin(bank?'Банкрутство':'Кампанію завершено',()=>({html:`<p>${bank?'Банк забрав завод за борги.':'П’ять років позаду. Ось підсумок, '+esc(s.name)+'.'}</p><div class="kv"><span>Завод</span><b>${esc(s.plant)}</b><span>Капітал</span><b class="big" style="color:#ffe14d">${fM(capital(s))}</b><span>Електрика</span><b>${fmt(s.kwh/1000)} МВт·год</b><span>Біометан</span><b>${fmt(s.bmTot)} м³</b><span>Рівень оператора</span><b>${rank(s)}</b><span>Завдань</span><b>${Object.keys(s.goals).length} з ${GOALS.length}</b><span>Місце в книзі рекордів</span><b>${place}</b></div>
- <div class="btns">${btn('Книга рекордів',()=>showRecords(place,()=>showEnd2()))}${bank?'':btn('Грати далі без рекорду',()=>{s.goal='free';s.over=false;closeWin();},'go')}${btn('Нова гра',()=>{closeWin();showStart(true);},'rd')}</div>`,sig:'e'}),true,()=>{});}
+function showEnd(){const bank=!s.done;if(!s.recId){const r=addRec(s,bank?'bank':'done');s.recId=r.id;s.recPlace=r.place;}const place=s.recPlace;SFX(bank?'alarm':'done');
+ openWin(bank?'Банкрутство':'Кампанію завершено',()=>({html:`<p>${bank?'Банк забрав завод за борги.':'П’ять років позаду. Ось підсумок, '+esc(s.name)+'.'}</p><div class="kv"><span>Завод</span><b>${esc(s.plant)}</b><span>Капітал</span><b class="big" style="color:#ffe14d">${fM(capital(s))}</b><span>Електрика</span><b>${fmt(s.kwh/1000)} МВт·год</b><span>Біометан</span><b>${fmt(s.bmTot)} м³</b><span>Рівень оператора</span><b>${rank(s)}</b><span>Завдань</span><b>${Object.keys(s.goals).length} з ${GOALS.length}</b><span>Місце на цьому пристрої</span><b>${place}</b></div>
+ <div class="btns">${btn('Книга рекордів',()=>showRecords(s.recId,()=>showEnd2()))}${bank?'':btn('Грати далі без рекорду',()=>{s.goal='free';s.over=false;closeWin();},'go')}${btn('Нова гра',()=>{closeWin();showStart(true);},'rd')}</div>`,sig:'e'}),true,()=>{});}
 function showEnd2(){s.endShown=false;}
 // --- старт ---
 function showStart(again){const el=$('start');el.hidden=false;running=!!s;const sv=!again&&load();let nm='',pn='';try{nm=localStorage.getItem('biogas6-name')||'';pn=localStorage.getItem('biogas6-plant')||'';}catch(e){}
