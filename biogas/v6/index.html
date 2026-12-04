@@ -41,6 +41,7 @@ img.i{image-rendering:pixelated;display:block}
 .trow{display:flex;gap:0}
 .ver{padding:2px 8px;font-size:13px;color:#e8e6da;border-bottom:none}
 .rb{width:44px;height:40px;padding:0;display:grid;place-items:center;background:#a8322a;border:2px solid #0e0e0c;box-shadow:inset 2px 2px 0 #d8584a,inset -2px -2px 0 #6a1a14}
+.rb{position:relative}.rb em{position:absolute;right:-4px;top:-6px;min-width:18px;height:18px;padding:0 3px;background:#ffe14d;color:#000;font:13px/16px Pix,monospace;font-style:normal;border:1px solid #000}.rb em[hidden]{display:none}
 .rb:active{box-shadow:inset -2px -2px 0 #d8584a,inset 2px 2px 0 #6a1a14}
 #money{font:700 17px Pix,monospace;color:var(--yel);text-shadow:2px 2px 0 #000;display:flex;align-items:center;gap:4px}
 #alarm{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 12px;background:#c23a30;border:2px solid #0e0e0c;border-radius:14px 0 0 14px;box-shadow:inset 2px 2px 0 #e86a5a;font:700 22px Pix,monospace;color:#fff;text-shadow:2px 2px 0 #000;margin-right:-6px}
@@ -341,9 +342,9 @@ function name(o){const t=T[o.t];if(o.t==='ferm')return 'Ферментер '+fmt
 function gasMix(o){return o.fe?o.fe.mix:null;}
 
 // --- нова гра ---
-function newGame(mode,seed){
+function newGame(mode,seed,name,plant,goal){
  seed=(seed||newSeed()).toUpperCase();
- const st={v:6,mode,seed,rs:seedHash(seed),h:0,money:mode==='quick'?12e6:60e6,loan:0,kwh:0,bmTot:0,xp:0,opDays:0,maxKw:0,
+ const st={v:6,mode,seed,name:'Оператор',plant:'Біогаз-1',goal:'5y',goals:{},ys:[],nBad:0,nFix:0,cleanD:0,maxLoan:0,rs:seedHash(seed),h:0,money:mode==='quick'?12e6:60e6,loan:0,kwh:0,bmTot:0,xp:0,opDays:0,maxKw:0,
   objs:[],nid:1,u:{},q:[],inv:{soda:2,afoam:1,kChpS:1},eng:false,
   sil:0,man:120,doz:0,G:0,L:0,H2Sraw:0,H2S:0,CH4:53,
   set:{sil:20,man:40,heat:60,boiler:true,load:92,air:true,bmIn:0,spread:0},
@@ -352,6 +353,7 @@ function newGame(mode,seed){
  const S0=s;s=st;
  st.price.today=genPrices(st,0);st.price.tom=genPrices(st,1);
  if(mode==='quick')quickStart(st);
+ if(name)st.name=name;if(plant)st.plant=plant;if(goal)st.goal=goal;st.ys=[snap(st)];st.maxLoan=st.loan;
  s=S0;return st;}
 const QUICK=[['trench',{cap:15000,cov:1},6,6],['garage',{br:'std',n:1},6,14],['dos',{vol:40,br:'std',shr:0},21,7],['recv',{vol:600,br:'std'},21,13],
  ['ferm',{},26,6],['ferm',{},34,6],['chp',T.chp.def,26,14],['trafo',{kva:1600},31,14],['boiler',{kw:600},34,14],['flare',{typ:'open'},42,8],
@@ -362,7 +364,7 @@ function quickStart(st){
  st.objs.filter(o=>o.t==='ferm').forEach(o=>{Object.assign(o.fe,{X:.95,T:40,S:150,VFA:.8,TAC:13});});
  st.G=1500;st.set.sil=55;st.sil=12000;st.doz=25;st.H2Sraw=1600;st.man=300;st.L=2000;
  st.objs.filter(o=>o.t==='chp').forEach(o=>{o.c.st='run';});
- st.loan=110e6;st.inv={soda:2,afoam:1,kChpS:1,kMix:1};
+ st.loan=80e6;st.inv={soda:2,afoam:1,kChpS:1,kMix:1};
  LOG=L0;}
 function mkObj(t,opt,x,y){const o={id:s?s.nid++:0,t,x,y,opt:{...opt},st:'build'};const[w,h]=T[t].size(o);o.w=w;o.h=h;
  const same=s?s.objs.filter(q=>q.t===t):[];o.no=same.length?Math.max(...same.map(q=>q.no||0))+1:1;return o;}
@@ -383,11 +385,30 @@ function canUpg(st,k){const c=UPG[k];if(lvl(st,k)>=c.max)return 'Максима�
 function upgPrice(st,k){const c=UPG[k],n=lvl(st,k);return Math.round(c.p*(k==='field'||k==='farm2'?1:1.6**n)/1000)*1000;}
 function buyUpg(k){if(canUpg(s,k))return;const p=upgPrice(s,k);add(s,'Покращення',-p);s.q.push({k,left:UPG[k].days*24,total:UPG[k].days*24});LOG('',UPG[k].n+': '+UPG[k].days+' дн');}
 
+// --- рахунок, річні знімки, завдання ---
+function capital(st){return st.money-st.loan+.7*st.objs.reduce((a,o)=>a+(o.cost||0),0);}
+function snap(st){return{d:day(st),kwh:st.kwh,bm:st.bmTot,cap:capital(st),money:st.money,loan:st.loan,bad:st.nBad,fix:st.nFix,rev:(st.tot['Електроенергія']||0)+(st.tot['Біометан']||0)+(st.tot['Тепло']||0)+(st.tot['CO2']||0)+(st.tot['Тверда фракція']||0)};}
+const GOALS=[
+ {id:'gas',n:'Перший газ',d:'Ферментери дають біогаз',r:.5e6,ok:st=>st.prod>50},
+ {id:'kwh',n:'Перший кіловат у мережу',d:'КГУ видала електрику',r:.5e6,ok:st=>st.kwh>0},
+ {id:'mw',n:'Вихід на 1 МВт',d:'КГУ видають 1000 кВт',r:1e6,ok:st=>st.flow&&st.flow.P>=990},
+ {id:'lab',n:'Знаю свій FOS/TAC',d:'Збудувати лабораторію',r:.3e6,ok:st=>has(st,'lab')},
+ {id:'scada',n:'Завод під SCADA',d:'Автоматика рівня 2 або вище',r:.5e6,ok:st=>autoLv(st)>=2},
+ {id:'fix',n:'Золоті руки',d:'Відремонтувати 25 поломок',r:.5e6,ok:st=>st.nFix>=25},
+ {id:'winter',n:'Пережити зиму',d:'До весни жоден ферментер не закис і не охолов нижче 34 °C',r:2e6,ok:st=>{const doy=(START_DOY+day(st))%365;return doy===75&&st.opDays>120&&!st.winterBad;}},
+ {id:'h2s',n:'Чистий газ',d:'30 днів поспіль H2S нижче 100 ppm',r:1e6,ok:st=>st.cleanD>=30},
+ {id:'g10',n:'10 000 МВт·год',d:'Сумарний виробіток',r:2e6,ok:st=>st.kwh>=1e7},
+ {id:'mw2',n:'Два мегавати',d:'Пікова потужність 2000 кВт',r:3e6,ok:st=>st.maxKw>=1990},
+ {id:'loan',n:'Банк задоволений',d:'Кредит удвічі менший за максимальний',r:2e6,ok:st=>st.maxLoan>20e6&&st.loan<st.maxLoan/2},
+ {id:'lv5',n:'Досвідчений оператор',d:'5-й рівень оператора',r:1e6,ok:st=>rank(st)>=5},
+ {id:'bm',n:'Перший біометан у ГТС',d:'Біометановий модуль запрацював',r:5e6,ok:st=>st.bmTot>0},
+ {id:'g50',n:'50 000 МВт·год',d:'Сумарний виробіток',r:5e6,ok:st=>st.kwh>=5e7}];
+function checkGoals(st){for(const g1 of GOALS){if(st.goals[g1.id])continue;if(g1.ok(st)){st.goals[g1.id]=day(st)+1;add(st,'Премії за завдання',g1.r);LOG('ok','Завдання виконано: «'+g1.n+'». Премія '+fM(g1.r));SFX('done');}}}
 // --- ціни РДН ---
 const BASE=[3000,2800,2700,2700,2900,3500,4900,6600,7100,5700,4200,3200,2600,2500,2800,3600,5500,8100,9800,9900,8800,7000,5000,3700];
 function genPrices(st,off){const doy=(START_DOY+day(st)+off)%365;
  const season=1+.18*Math.cos(2*Math.PI*(doy-15)/365),solar=.5+.5*Math.cos(2*Math.PI*(doy-172)/365),k=.85+rnd()*.35;
- return BASE.map((p,h)=>{let v=p*1.22*season*k;if(h>=10&&h<=15)v*=1-.35*solar;v*=.92+rnd()*.16;return Math.round(clamp(v,10,15000)/10)*10;});}
+ return BASE.map((p,h)=>{let v=p*1.35*season*k;if(h>=10&&h<=15)v*=1-.35*solar;v*=.92+rnd()*.16;return Math.round(clamp(v,10,15000)/10)*10;});}
 function add(st,cat,x){st.money+=x;st.fin[cat]=(st.fin[cat]||0)+x;st.tot[cat]=(st.tot[cat]||0)+x;}
 
 // --- дії гравця ---
@@ -395,14 +416,14 @@ function repF(st){return Math.max(.25,(1-Math.min(60,stats(st).rep)/100)*(st.eng
 function useKit(cls){const k=KIT[cls];if(k&&(s.inv[k]||0)>0){s.inv[k]--;return true;}return false;}
 function partWait(f,cls,tier){if(!f.eu)return 0;if(useKit(cls)){LOG('','Ремкомплект зі складу пішов у роботу');return 0;}return (tier.lead||6)*24;}
 function repairObj(o){if(o.st!=='broken')return false;const f=o.f||{h:6,c:30000},cl=T[o.t].cl;const w=partWait(f,cl,tierOf(o));
- o.st='repair';o.rt=Math.max(1,Math.ceil(f.h*repF(s)))+w;o.rw=w;add(s,'Сервіс і ремонти',-f.c);LOG('','Сервіс виїхав: '+name(o)+(w?', деталь їде '+Math.round(w/24)+' дн':''));return true;}
+ s.nFix++;o.st='repair';o.rt=Math.max(1,Math.ceil(f.h*repF(s)))+w;o.rw=w;add(s,'Сервіс і ремонти',-f.c);LOG('','Сервіс виїхав: '+name(o)+(w?', деталь їде '+Math.round(w/24)+' дн':''));return true;}
 function repairMix(o,i){const m=o.fe.mix[i];if(m.st!=='broken')return false;const f=m.f||FLT.mix[0],w=partWait(f,'mix',tierOf(o));
- m.st='repair';m.t=Math.max(1,Math.ceil(f.h*repF(s)))+w;m.w=w;add(s,'Сервіс і ремонти',-f.c);LOG('','Механік пішов до мішалки '+(i+1)+', '+name(o)+(w?', деталь їде '+Math.round(w/24)+' дн':''));return true;}
+ s.nFix++;m.st='repair';m.t=Math.max(1,Math.ceil(f.h*repF(s)))+w;m.w=w;add(s,'Сервіс і ремонти',-f.c);LOG('','Механік пішов до мішалки '+(i+1)+', '+name(o)+(w?', деталь їде '+Math.round(w/24)+' дн':''));return true;}
 const CI=o=>BR.chp[o.opt.br];
 function chpStart(o){const u=o.c;if(u.st!=='stop'||u.cool>0)return;if(s.G<400){LOG('warn','Замало газу для пуску '+name(o));return;}if(!gridOK()){LOG('warn','Немає мережі: '+name(o)+' не синхронізується');return;}u.st='run';u.manual=false;u.why='';LOG('ok',name(o)+' запущено');}
 function chpStop(o){const u=o.c;if(u.st!=='run')return;u.st='stop';u.manual=true;u.why='manual';u.p=0;LOG('',name(o)+' зупинено вручну');}
 function chpTO(o){const u=o.c;if(u.st!=='run'&&u.st!=='stop')return;u.st='to';u.t=8;u.p=0;const kit=(s.inv.kChpS||0)>0;if(kit)s.inv.kChpS--;add(s,'Сервіс і ремонти',-(kit?CI(o).toC*.3:CI(o).toC)*o.opt.kw/1000);LOG('',name(o)+': планове ТО, 8 год'+(kit?', набір зі складу':''));}
-function chpRepair(o){const u=o.c;if(u.st==='broken'){const f=u.f||{h:12,c:80000};u.st='repair';u.t=Math.max(1,Math.ceil(f.h*repF(s)));add(s,'Сервіс і ремонти',-f.c);LOG('','Сервіс виїхав на '+name(o));return true;}
+function chpRepair(o){const u=o.c;if(u.st==='broken'){const f=u.f||{h:12,c:80000};s.nFix++;u.st='repair';u.t=Math.max(1,Math.ceil(f.h*repF(s)));add(s,'Сервіс і ремонти',-f.c);LOG('','Сервіс виїхав на '+name(o));return true;}
  if(u.st==='needpart')return orderPart(o,false);if(u.st==='stop'&&u.cool<=0){chpStart(o);return true;}return false;}
 function chpOverhaul(o){const u=o.c,c=CI(o).ovh*o.opt.kw/1000;if(u.st!=='worn'||s.money<c)return;u.st='overhaul';u.t=30*24;add(s,'Сервіс і ремонти',-c);LOG('',name(o)+' пішла на капремонт, 30 днів');}
 function orderPart(o,express){const u=o.c;if(u.st!=='needpart')return false;const c=(u.f&&u.f.c)||450000;
@@ -420,9 +441,9 @@ function useItem(k){if((s.inv[k]||0)<=0)return;const F=all(s,'ferm');if(!F.lengt
  if(k==='afoam'){F.forEach(o=>o.fe.foam=Math.max(0,o.fe.foam-.5));s.ev.foam=Math.max(0,s.ev.foam-8);LOG('','Залили піногасник');}}
 function buyItem(k,n){n=n||1;const c=ITEMS[k].p*n*(1-Math.min(40,stats(s).cost)/100);if(s.money<c||invUsed(s)+n>invCap(s))return false;s.inv[k]=(s.inv[k]||0)+n;add(s,'Склад',-c);return true;}
 function trenchCap(st){return all(st,'trench').reduce((a,o)=>a+o.opt.cap,0);}
-function buySil(){const room=trenchCap(s)-s.sil,n=Math.min(500,room);if(n<50)return;const c=Math.round(n*s.price.sil*(1-Math.min(50,stats(s).cost)/100));if(s.money<c)return;s.sil+=n;add(s,'Силос',-c);LOG('','Купили '+fmt(n)+' т силосу по '+s.price.sil+' грн/т');}
-function assets(st){return st.objs.reduce((a,o)=>a+(o.st==='build'?0:(o.cost||0)),0);}
-function loanLimit(st){return 40e6+.6*assets(st);}
+function buySil(){const room=trenchCap(s)-s.sil,n=Math.min(500,room);if(n<50)return;const c=Math.round(n*s.price.sil*(1-Math.min(50,stats(s).cost)/100));if(s.money<c)return;s.sil+=n;add(s,'Силос (закупівля)',-c);LOG('','Купили '+fmt(n)+' т силосу по '+s.price.sil+' грн/т');}
+function assets(st){return st.objs.reduce((a,o)=>a+(o.cost||0),0);}
+function loanLimit(st){return 40e6+.8*assets(st);}
 function takeLoan(x){x=Math.min(x||10e6,loanLimit(s)-s.loan);if(x<=0)return;s.loan+=x;s.money+=x;LOG('','Банк видав кредит '+fM(x));}
 function repay(){if(s.loan<=0||s.money<5e6)return;const x=Math.min(5e6,s.loan);s.loan-=x;s.money-=x;LOG('','Достроково погасили '+fM(x)+' кредиту');}
 function hireEng(){s.eng=!s.eng;LOG(s.eng?'ok':'',s.eng?'Найняли сервісного механіка: 3 500 грн/добу, ремонтує сам':'Механіка звільнено');}
@@ -462,15 +483,18 @@ function gridOK(){return!s.ev.blackout&&all(s,'trafo').some(work);}
 
 function newDay(st){
  st.last=st.fin;st.fin={};
+ const dd=day(st);if(dd>0&&dd%365===0){st.ys.push(snap(st));st.yearRep=st.ys.length-1;if(st.goal==='5y'&&dd>=365*5&&!st.done){st.done=true;st.over=true;LOG('ok','П’ять років минуло: кампанію завершено');}}
+ st.cleanD=st.H2S<100&&has(st,'chp')?st.cleanD+1:0;st.maxLoan=Math.max(st.maxLoan,st.loan);checkGoals(st);
  st.price.today=st.price.tom;st.price.tom=genPrices(st,1);
  st.price.bm=Math.round(clamp(st.price.bm+(rnd()-.5)*1.2,22,34)*10)/10;
  st.price.sil=Math.round(clamp(st.price.sil+(rnd()-.5)*60,1500,2600)/10)*10;
  if(st.eng)add(st,'Персонал і постійні',-3500);
- if(st.loan>0){add(st,'Відсотки кредиту',-st.loan*.09/365);const pay=Math.min(st.loan,st.loan/3650+2e3);st.loan-=pay;add(st,'Погашення кредиту',-pay);}
+ if(st.loan>0){add(st,'Відсотки кредиту',-st.loan*.09/365);const pay=Math.min(st.loan,st.loan/5475+2e3);st.loan-=pay;add(st,'Погашення кредиту',-pay);}
  if(st.lagOver){add(st,'Штрафи',-150000);LOG('bad','Екоінспекція: переповнена лагуна, штраф 150 000 грн');st.lagOver=false;}
  const doy=(START_DOY+day(st))%365,m=dateOf(doy).m,meanAmb=9-13*Math.cos(2*Math.PI*(doy-15)/365)+st.wx-(st.ev.frost?12:0);
  st.spreadOK=m>=2&&m<=10&&!st.ev.rain&&meanAmb>3;
- const ha=400+stats(st).ha;
+ const ha=480+stats(st).ha;
+ if(doy===300)st.winterBad=false;
  if(doy===244){st.boost=clamp(st.spreadAcc/(ha*25),0,1)*.15;st.spreadAcc=0;LOG('ok','Почався збір кукурудзи на силос'+(st.boost>.01?', дигестат на полях дав +'+Math.round(st.boost*100)+' % урожаю':''));st.lost=0;}
  if(doy===274){LOG('ok','Збір силосу завершено. У траншеях '+fmt(st.sil)+' т'+(st.lost>50?', не вмістилось '+fmt(st.lost)+' т':''));st.drought=false;}
  const A=autoLv(st);
@@ -505,8 +529,8 @@ function tick(st){
  const fixed=(4000+1500*F.length+800*cnt(st,'chp'))/24;add(st,'Персонал і постійні',-fixed);
  const grid=!st.ev.blackout,trafoOK=all(st,'trafo').some(work),powered=grid&&trafoOK;st.noPower=!powered&&st.objs.length>0;
  // сировина
- const ha=400+ST.ha,tc=trenchCap(st);
- if(doy>=244&&doy<274&&ha>0){const inc=ha*42*(st.drought?.6:1)*(1+st.boost+ST.yield/100)/30/24;const room=Math.max(0,tc-st.sil);st.sil+=Math.min(inc,room);st.lost=(st.lost||0)+Math.max(0,inc-room);}
+ const ha=480+ST.ha,tc=trenchCap(st);
+ if(doy>=244&&doy<274&&ha>0){const inc=ha*42*(st.drought?.6:1)*(1+st.boost+ST.yield/100)/30/24;const room=Math.max(0,tc-st.sil);add(st,'Силос (свій урожай)',-Math.min(inc,room)*700*(1-Math.min(50,ST.cost)/100));st.sil+=Math.min(inc,room);st.lost=(st.lost||0)+Math.max(0,inc-room);}
  const cover=all(st,'trench').some(o=>o.opt.cov);st.sil*=cover?.999993:.99998;st.sil=Math.min(st.sil,Math.max(tc,0));
  const R=all(st,'recv'),RV=R.reduce((a,o)=>a+o.opt.vol*.9,0);
  if(R.length){st.man+=(40+ST.man)/24;if(st.man>RV){st.man=RV;if(hod===12)LOG('warn','Приймальний резервуар повний, ферма везе гній назад');}}
@@ -517,7 +541,7 @@ function tick(st){
  if(hod===0)st.opDays++;
  const fs=dosOK&&powered?Math.min(st.set.sil/24,st.doz):0;st.doz-=fs;
  const recvOK=R.some(work),fm=recvOK&&powered?Math.min(st.set.man/24,st.man):0;st.man-=fm;
- const cm=1-Math.min(50,ST.cost)/100;add(st,'Силос',-fs*700*cm);add(st,'Гній',-fm*60*cm);
+ const cm=1-Math.min(50,ST.cost)/100;add(st,'Гній',-fm*60*cm);
  const shred=D.some(o=>o.opt.shr&&work(o))?3:0;
  const pumps=all(st,'pump'),pumpOK=powered&&pumps.some(o=>o.st==='ok'||o.opt.res);
  const fo=st.set.foam;let prodT=0,Qout=0,airP=0,wkw=0,flood=false;
@@ -575,6 +599,7 @@ function tick(st){
   if(bmReady&&vBm<=vEl)bm=clamp(avail-need*load,0,bmCapT);
   bmIn=bm;st.disp={n:want.length,load,bm,el:vEl,bmv:vBm};
   for(const o of C){const on=want.includes(o);if(!on&&o.c.st==='run'){o.c.st='stop';o.c.why='disp';o.c.p=0;}if(on&&o.c.st==='stop'&&st.G>300&&grid&&trafoOK){o.c.st='run';o.c.why='';}}}
+ if(A>=2&&!st.disp){const full=C.filter(o=>o.c.st==='run').reduce((a,o)=>a+o.opt.kw/(lhv*CI(o).eta*etaB),0);if(full>0){const safe=(prodT+Math.max(0,st.G-.08*GV)/4)/full;load=clamp(Math.min(load,safe),.3,1);}}
  // ліміт видачі трансформатора
  const kva=all(st,'trafo').filter(work).reduce((a,o)=>a+o.opt.kva*.95,0),ownEst=30+wkw*.7+40*F.length;
  const runKw=C.filter(o=>o.c.st==='run').reduce((a,o)=>a+o.opt.kw,0);
@@ -599,7 +624,7 @@ function tick(st){
   if(u.wear>=1){u.st='worn';u.p=0;LOG('bad',name(o)+': двигун вироблено, потрібен капремонт');continue;}
   if(rnd()<(.0004+u.wear*.002+(u.since>I.to?.003:0))*I.rel*relM(st)*(o.opt.prep?.8:1))chpFail(o);}
  st.maxKw=Math.max(st.maxKw,P);
- if(flood&&P>0&&hod%6===0){add(st,'Штрафи',-40000);LOG('bad','Рівень у ферментері під перелив, рідина в газопроводі. Чистка 40 000 грн');}
+ if(flood&&P>0&&hod===10){add(st,'Штрафи',-40000);LOG('bad','Рівень у ферментері під перелив, рідина в газопроводі. Чистка 40 000 грн');}
  // тепло
  const autoT=A>=1;let Dm=0;
  for(const o of F){const e=o.fe,V=o.opt.vol,insF=INS[o.opt.ins].f*(ROOF[o.opt.roof].hf||1);
@@ -637,10 +662,12 @@ function tick(st){
  st.flow={loaded,fs,fm,Qout,toLag,solid,spread,prod:prodT,P,exp,own,Qchp,qc,qb,Qsold,surplus:surplus-Qsold,intake,bmOut,flare,price,kva,Dm};
  // наслідки
  for(const o of F){const e=o.fe;if(e.pH<6.4){e.acidH=(e.acidH||0)+1;if(e.acidH===12)LOG('bad',name(o)+': pH нижче 6,4, метаногени гинуть. Менше силосу, більше гною, сода');}else e.acidH=0;
+  if((e.T<34||e.pH<6.5)&&e.X>.3&&st.opDays>30){const m0=pickMonth(st);if([10,11,0,1,2].includes(m0))st.winterBad=true;}
   if(e.T<34&&hod===8&&e.X>.3)LOG('warn',name(o)+' холоне: '+e.T.toFixed(1).replace('.',',')+' °C');}
  finishTick(st,hod,1,1);}
-function finishTick(st,hod){if(st.money<-15e6&&!st.over){st.over=true;LOG('bad','Банкрутство: банк забирає завод');}hazard(st);rollEvent(st);}
-if(false)module.exports={newGame,tick,T,UPG,startBuild,fits,oprice,all,cnt,rank,brokenList,repairAll,stats,autoLv,setS:x=>{s=x;},getS:()=>s,setLog:f=>{LOG=f;},buyItem,useItem,takeLoan,day,dateOf,START_DOY,SFX:null};
+function finishTick(st,hod){if(hod%6===0)checkGoals(st);if(st.money<-15e6&&!st.over){st.over=true;LOG('bad','Банкрутство: банк забирає завод');}hazard(st);rollEvent(st);}
+if(false){global.chpTO=chpTO;global.chpStart=chpStart;global.buySil=buySil;global.repay=repay;}
+if(false)module.exports={capital,GOALS,QUICK,buyUpg,newGame,tick,T,UPG,startBuild,fits,oprice,all,cnt,rank,brokenList,repairAll,stats,autoLv,setS:x=>{s=x;},getS:()=>s,setLog:f=>{LOG=f;},buyItem,useItem,takeLoan,day,dateOf,START_DOY,SFX:null};
 
 // ===== ПІКСЕЛЬНИЙ СВІТ =====
 const TS=16,WW=MW*TS,WH=MH*TS;
@@ -849,7 +876,7 @@ const cv=$('cv'),cx=cv.getContext('2d');
 let cam={x:0,y:0,sc:3};
 function dstr(st){const d=dateOf((START_DOY+day(st))%365);return d.d+' '+MON[d.m]+', рік '+(Math.floor((day(st)+START_DOY)/365)+1)+' · '+String(st.h%24).padStart(2,'0')+':00';}
 // --- журнал подій ---
-LOG=(cls,text)=>{if(!s)return;s.log.push({c:cls,t:text,d:dstr(s)});if(s.log.length>80)s.log.shift();logDirty=true;
+LOG=(cls,text)=>{if(!s)return;if(cls==='bad')s.nBad++;s.log.push({c:cls,t:text,d:dstr(s)});if(s.log.length>80)s.log.shift();logDirty=true;
  if(cls==='bad'){SFX('alarm');if(speed>1){setSpeed(1);toast('Аварія: швидкість ×1');}}};
 let logDirty=true;
 function drawLog(){if(!logDirty)return;logDirty=false;const L=s.log.slice(-4);$('log').innerHTML=L.map((l,i)=>`<p class="${l.c} ${i<L.length-2?'old':''}">${esc(l.t)}</p>`).join('');}
@@ -896,12 +923,12 @@ function tap(px,py){const[wx1,wy1]=toWorld(px,py);
 // --- тости ---
 let toastT=0;function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,1800);}
 // --- вікна ---
-let winFn=null,winSig='';
-function openWin(title,fn){const ov=$('ov');ov.querySelector('h2').textContent=title;winFn=fn;winSig='';ov.hidden=false;renderWin(true);}
-function closeWin(){$('ov').hidden=true;winFn=null;}
+let winFn=null,winSig='',winPause=false,winClose=null;
+function openWin(title,fn,pause,onClose){const ov=$('ov');ov.querySelector('h2').textContent=title;winFn=fn;winSig='';winPause=!!pause;winClose=onClose||null;ov.hidden=false;renderWin(true);}
+function closeWin(){$('ov').hidden=true;winFn=null;winPause=false;const f=winClose;winClose=null;if(f)f();}
 function renderWin(force){if(!winFn)return;const r=winFn();const sig=r.sig!=null?r.sig:r.html;if(!force&&sig===winSig)return;winSig=sig;const wb=$('ov').querySelector('.wb'),sc=wb.scrollTop;wb.innerHTML=r.html;if(r.after)r.after(wb);wb.scrollTop=sc;}
 $('ov').querySelector('.x').onclick=()=>{SFX('click');closeWin();};
-$('ov').addEventListener('pointerdown',e=>{if(e.target.id==='ov')closeWin();});
+$('ov').addEventListener('pointerdown',e=>{if(e.target.id==='ov'&&!winClose)closeWin();});
 const ACT={};let actN=0;function act(fn){const k='a'+(actN++);ACT[k]=fn;return k;}
 $('ov').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=ACT[b.dataset.a];if(f){SFX('click');f(b);renderWin(true);hud();}});
 function btn(label,fn,cls,dis){return `<button class="sl ${cls||''}" data-a="${act(fn)}" ${dis?'disabled':''}>${label}</button>`;}
@@ -961,7 +988,7 @@ function showBuild(){openWin('Будівництво',()=>{let h='<div class="ta
   return{html:h,sig:bgrp+Math.round(s.money/1e5)+JSON.stringify(s.u)+s.q.length};}
  h+=Object.entries(T).filter(([k,c])=>c.g===bgrp).map(([k,c])=>{const why=canPlace(s,k),p=oprice(k,c.def);return `<div class="row sl ${why?'lock':''}" ><div data-th="${k}"></div><div class="t"><b>${c.n}</b><small>${esc(c.d)}</small>${why?`<small style="color:#ff6a5a">${why}</small>`:''}</div>
   <div><div class="pr">від ${fM(Math.min(p,...(c.opts[0]?c.opts[0].c.map(x=>oprice(k,{...c.def,[c.opts[0].k]:x.v})):[p])))}</div><div class="btns">${btn('Обрати',()=>showConfig(k),'go',!!why)}</div></div></div>`;}).join('');
- return{html:h,sig:bgrp+rank(s)+s.objs.length,after:wb=>wb.querySelectorAll('[data-th]').forEach(el=>el.appendChild(thumb(el.dataset.th,T[el.dataset.th].def,56)))};});}
+ return{html:h,sig:bgrp+rank(s)+s.objs.length,after:wb=>wb.querySelectorAll('[data-th]').forEach(el=>el.appendChild(thumb(el.dataset.th,T[el.dataset.th].def,56)))};},true);}
 let cfg=null;
 function cfgStats(t,o){const x=o;const L=[];
  if(t==='ferm'){const V=x.vol,MT=MIXT[x.mixT];L.push(['Запас газу під дахом',fmt(ROOF[x.roof].gas*V)+' м³'],['Тепло на обігрів, макс.',fmt(x.loops*45*(x.hx==='ss'?1.2:1))+' кВт'],['Тепловтрати взимку (−10 °C)',fmt(2.5*V/4500*50*INS[x.ins].f*(ROOF[x.roof].hf||1))+' кВт'],['Перемішування',Math.round(clamp(x.mixN*MT.kw*MT.q/(V/1000*6),0,9)*100)+' % потреби'],['Мішалки споживають',x.mixN*MT.kw+' кВт']);}
@@ -977,7 +1004,7 @@ function showConfig(t){const c=T[t];cfg={t,opt:{...c.def}};
   h+='<div class="kv">'+cfgStats(t,cfg.opt).map(([a,b])=>`<span>${a}</span><b>${b}</b>`).join('')+`<span>Розмір</span><b>${w}×${hh} клітинок</b><span>Будівництво</span><b>${d} дн</b><span>Ціна</span><b class="big" style="color:#ffe14d">${fM(p)}</b><span>На рахунку</span><b class="${s.money<p?'bad':''}">${fM(s.money)}</b></div>`;
   const need=Math.ceil((p-s.money)/1e6)*1e6+2e6,room=loanLimit(s)-s.loan;
   h+='<div class="btns">'+btn('Домовитись з АС-Інжгруп',()=>{closeWin();startPlace(t,cfg.opt);},'go',s.money<p)+(s.money<p&&room>0?btn('Взяти кредит '+fM(Math.min(need,room)),()=>takeLoan(Math.min(need,room))):'')+btn('Назад',()=>showBuild())+'</div>';
-  return{html:h,sig:JSON.stringify(cfg.opt)+Math.round(s.money/1e5),after:wb=>{wb.querySelector('[data-thc]').appendChild(thumb(t,cfg.opt,240));}};});}
+  return{html:h,sig:JSON.stringify(cfg.opt)+Math.round(s.money/1e5),after:wb=>{wb.querySelector('[data-thc]').appendChild(thumb(t,cfg.opt,240));}};},true);}
 function startPlace(t,opt){const o={t,opt:{...opt},st:'ok',id:-1};[o.w,o.h]=T[t].size(o);if(t==='ferm'||t==='hydro')o.fe=null;if(t==='chp')o.c={st:'stop'};
  const[wx1,wy1]=toWorld(innerWidth/2,innerHeight/2);o.x=Math.round(wx1-o.w/2);o.y=Math.round(wy1-o.h/2);
  // знайти найближче вільне місце
@@ -1004,13 +1031,13 @@ function showBag(){openWin('Склад',()=>{const cap=invCap(s),used=invUsed(s)
  while(cells.length<15)cells.push({k:'',ic:'',n:'',cls:'em'});
  let h=`<div class="kv"><span>Каса</span><b style="color:#ffe14d">${fM(s.money)}</b><span>Кредит</span><b>${fM(s.loan)}</b><span>Місць на складі</span><b>${used} з ${cap}</b></div><div class="grid">`+cells.map(c=>c.k?`<button class="sl cell ${c.cls}" data-a="${act(()=>bagItem(c.k))}"><small>${typeof c.n==='number'?c.n:''}</small><img class="i" src="${icon(c.ic,4)}" alt=""><b>${typeof c.n==='string'?c.n.replace(' млн грн','м').replace(' грн',''):''}</b></button>`:`<div class="sl cell em"></div>`).join('')+'</div>';
  h+=`<p class="note">Тапни предмет, щоб використати або докупити. ${cap<=6?'Більше місця дасть склад запчастин.':''}</p>`;
- return{html:h,sig:JSON.stringify(s.inv)+Math.round(s.money/1e4)+Math.round(s.sil)+Math.round(s.man)};});}
+ return{html:h,sig:JSON.stringify(s.inv)+Math.round(s.money/1e4)+Math.round(s.sil)+Math.round(s.man)};},true);}
 function bagItem(k){if(k==='money'){showJournal('fin');return;}if(k==='sil'){const tr=all(s,'trench')[0];if(tr)showInfo(tr);else toast('Траншеї ще немає');return;}if(k==='man'){toast('Гній з ферми: 40 т на добу у приймальний резервуар');return;}
  const it=ITEMS[k];openWin(it.n,()=>({html:`<div class="thumbwrap"><img class="i" style="width:96px" src="${icon(k==='soda'?'soda':k==='afoam'?'afoam':k==='kChpB'?'kitB':'kit',8)}"></div><p>${esc(it.d)}</p><div class="kv"><span>На складі</span><b>${s.inv[k]||0} шт.</b><span>Ціна</span><b>${fM(it.p)}</b><span>Місць</span><b>${invUsed(s)} з ${invCap(s)}</b></div>
  <div class="btns">${it.use?btn('Використати',()=>useItem(k),'go',!(s.inv[k]>0)||!has(s,'ferm')):''}${btn('Купити 1',()=>{if(!buyItem(k))toast(invUsed(s)>=invCap(s)?'Склад повний':'Не вистачає коштів');else SFX('coin');})}${btn('Назад',()=>showBag())}</div>`,sig:(s.inv[k]||0)+''+Math.round(s.money/1e4)}));}
 // --- журнал: фінанси, РДН, порадник, кредит ---
 let jtab='adv';
-const FINORDER=['Електроенергія','Тепло','Біометан','CO2','Тверда фракція','Інше','Силос','Гній','Власні потреби','Персонал і постійні','Сервіс і ремонти','Хімія','Паливо котла','Склад','Внесення дигестату','Штрафи','Відсотки кредиту','Погашення кредиту','Будівництво','Покращення'];
+const FINORDER=['Електроенергія','Тепло','Біометан','CO2','Тверда фракція','Інше','Премії за завдання','Силос (свій урожай)','Силос (закупівля)','Гній','Власні потреби','Персонал і постійні','Сервіс і ремонти','Хімія','Паливо котла','Склад','Внесення дигестату','Штрафи','Відсотки кредиту','Погашення кредиту','Будівництво','Покращення'];
 function advise(){const A=[],F=all(s,'ferm'),f=s.flow||{};const add1=(l,t)=>A.push({l,t});
  if(!s.objs.length)add1('warn','Майданчик порожній. Почни з траншеї, дозатора, ферментера, КГУ і трансформаторної підстанції.');
  if(s.objs.length&&!s.objs.some(o=>o.t==='trafo'))add1('bad','Немає трансформаторної підстанції: без мережі не крутяться мішалки й не працюють КГУ.');
@@ -1032,35 +1059,36 @@ function advise(){const A=[],F=all(s,'ferm'),f=s.flow||{};const add1=(l,t)=>A.pu
  if(s.vent)add1('bad','Газ травить через клапан: треба факел або більше КГУ.');
  const C=all(s,'chp');for(const o of C){if(CI(o).to-o.c.since<48&&(o.c.st==='run'||o.c.st==='stop'))add1('warn',name(o)+': ТО через '+Math.max(0,CI(o).to-o.c.since)+' год.');}
  return A;}
-function showJournal(t){if(t)jtab=t;openWin('Журнал',()=>{const tb=[['adv','Порадник'],['log','Події'],['fin','Фінанси'],['rdn','РДН'],['loan','Кредит']];
+function showJournal(t){if(t)jtab=t;openWin('Журнал',()=>{const tb=[['goal','Завдання'],['adv','Порадник'],['log','Події'],['fin','Фінанси'],['rdn','РДН'],['loan','Кредит']];
  let h='<div class="tabs">'+tb.map(([k,n])=>`<button class="sl ${k===jtab?'on':''}" data-a="${act(()=>{jtab=k;})}">${n}</button>`).join('')+'</div>';
+ if(jtab==='goal'){const n=Object.keys(s.goals).length;h+=`<p>Виконано ${n} з ${GOALS.length}. За кожне завдання — премія від власника.</p>`+GOALS.map(g1=>{const d=s.goals[g1.id];return `<div class="row sl" style="${d?'':'opacity:.8'}"><div class="t"><b style="color:${d?'#62d26f':'#f2f0e6'}">${g1.n}</b><small>${g1.d}${d?' · день '+d:''}</small></div><div class="pr">${fM(g1.r)}</div></div>`;}).join('');return{html:h,sig:'g'+n};}
  if(jtab==='adv'){const A=advise();h+=A.length?A.map(a=>`<div class="row sl"><div class="t"><b style="color:${a.l==='bad'?'#ff6a5a':'#ffa63a'}">${esc(a.t)}</b></div></div>`).join(''):'<p style="color:#62d26f">Усе в нормі. Можна думати про розвиток.</p>';return{html:h,sig:'a'+A.map(a=>a.t).join()};}
  if(jtab==='log'){h+=[...s.log].reverse().map(l=>`<p class="${l.c}" style="color:${l.c==='bad'?'#ff6a5a':l.c==='warn'?'#ffa63a':l.c==='ok'?'#62d26f':'#f2f0e6'}"><span class="note">${l.d}</span><br>${esc(l.t)}</p>`).join('');return{html:h,sig:'l'+s.log.length+(s.log.length&&s.log[s.log.length-1].t)};}
  if(jtab==='fin'){const ks=FINORDER.filter(k=>s.last[k]||s.tot[k]);let a=0,b=0;h+='<div class="kv"><span class="note">Стаття</span><b class="note">вчора / усього</b>'+ks.map(k=>{a+=s.last[k]||0;b+=s.tot[k]||0;return `<span>${k}</span><b class="${(s.tot[k]||0)<0?'':'ok'}">${fM(s.last[k]||0)} / ${fM(s.tot[k]||0)}</b>`;}).join('')+`<span><b style="color:#ffe14d">Разом</b></span><b style="color:#ffe14d">${fM(a)} / ${fM(b)}</b></div>`;return{html:h,sig:'f'+day(s)};}
  if(jtab==='rdn'){const P=s.price.today,mx=Math.max(...P),hn=s.h%24;h+=`<p>Ціни РДН на сьогодні, грн/МВт·год. Червоне — зараз.</p><div class="chart">${P.map((p,i)=>`<i class="${i===hn?'now':''}" style="height:${Math.round(p/mx*100)}%"></i>`).join('')}</div><div class="kv"><span>Мінімум</span><b>${fmt(Math.min(...P))}</b><span>Максимум</span><b>${fmt(mx)}</b><span>Зараз</span><b>${fmt(P[hn])}</b><span>Біометан</span><b>${String(s.price.bm).replace('.',',')} грн/м³</b><span>Силос</span><b>${s.price.sil} грн/т</b></div><p class="note">З рівнем автоматики «Диспетчер РДН» КГУ самі працюють більше в дорогі години.</p>`;return{html:h,sig:'r'+s.h};}
- const lim=loanLimit(s),room=Math.max(0,lim-s.loan);h+=`<div class="kv"><span>Кредит</span><b>${fM(s.loan)}</b><span>Ліміт банку</span><b>${fM(lim)}</b><span>Ставка</span><b>9 % річних</b><span>Платіж на добу</span><b>${fM(s.loan*.09/365+s.loan/3650)}</b></div><p class="note">Ліміт: 40 млн плюс 60 % вартості збудованого.</p><div class="btns">${btn('Взяти 10 млн',()=>takeLoan(10e6),'',room<=0)}${btn('Взяти 50 млн',()=>takeLoan(50e6),'',room<=0)}${btn('Погасити 5 млн',()=>repay(),'',s.loan<=0||s.money<5e6)}</div>`;
+ const lim=loanLimit(s),room=Math.max(0,lim-s.loan);h+=`<div class="kv"><span>Кредит</span><b>${fM(s.loan)}</b><span>Ліміт банку</span><b>${fM(lim)}</b><span>Ставка</span><b>9 % річних</b><span>Платіж на добу</span><b>${fM(s.loan*.09/365+s.loan/5475)}</b></div><p class="note">Ліміт: 40 млн плюс 80 % вартості збудованого.</p><div class="btns">${btn('Взяти 10 млн',()=>takeLoan(10e6),'',room<=0)}${btn('Взяти 50 млн',()=>takeLoan(50e6),'',room<=0)}${btn('Погасити 5 млн',()=>repay(),'',s.loan<=0||s.money<5e6)}</div>`;
  return{html:h,sig:'k'+Math.round(s.loan/1e5)+Math.round(s.money/1e5)};});}
 // --- картка оператора ---
-function showCard(){openWin('Оператор '+rank(s)+'-го рівня',()=>{const r=rank(s),A=autoLv(s);
- const h=`<div class="kv"><span>Рівень</span><b>${r}</b><span>Досвід</span><b>${fmt(s.xp)} / ${fmt(rankXp(r+1))} МВт·год</b><span>Вироблено електрики</span><b>${fmt(s.kwh/1000)} МВт·год</b><span>Біометан</span><b>${fmt(s.bmTot)} м³</b><span>Каса</span><b style="color:#ffe14d">${fM(s.money)}</b><span>Кредит</span><b>${fM(s.loan)}</b><span>Днів роботи</span><b>${s.opDays}</b><span>Макс. потужність</span><b>${fmt(s.maxKw)} кВт</b><span>Автоматика</span><b>${A}. ${AUTOL[A].n}</b><span>Сид заводу</span><b>${s.seed}</b></div>
- <p class="note">Рівень росте від виробленої енергії. Нові рівні відкривають DBC (2), гідролізер і BESS (3), ORC (4), біометан (5), CO2 (6).</p>
+function showCard(){openWin(s.name+', оператор '+rank(s)+'-го рівня',()=>{const r=rank(s),A=autoLv(s);
+ const h=`<div class="kv"><span>Завод</span><b>${esc(s.plant)}</b><span>Капітал</span><b style="color:#ffe14d">${fM(capital(s))}</b><span>Режим</span><b>${s.goal==='5y'?'Кампанія 5 років, ще '+Math.max(0,Math.ceil((365*5-day(s))/365*10)/10).toString().replace('.',',')+' р.':'Вільна гра'}</b><span>Рівень</span><b>${r}</b><span>Досвід</span><b>${fmt(s.xp)} / ${fmt(rankXp(r+1))} МВт·год</b><span>Вироблено електрики</span><b>${fmt(s.kwh/1000)} МВт·год</b><span>Біометан</span><b>${fmt(s.bmTot)} м³</b><span>Каса</span><b style="color:#ffe14d">${fM(s.money)}</b><span>Кредит</span><b>${fM(s.loan)}</b><span>Днів роботи</span><b>${s.opDays}</b><span>Макс. потужність</span><b>${fmt(s.maxKw)} кВт</b><span>Автоматика</span><b>${A}. ${AUTOL[A].n}</b><span>Сид заводу</span><b>${s.seed}</b></div>
+<p class="note">Капітал = каса − кредит + 70 % вартості збудованого. За ним рахуються рекорди.</p><p class="note">Рівень росте від виробленої енергії. Нові рівні відкривають DBC (2), гідролізер і BESS (3), ORC (4), біометан (5), CO2 (6).</p>
  <div class="h3">Персонал</div><div class="tg sl"><span>Сервісний механік, 3 500 грн/добу. Сам ремонтує все, що можна.</span>${btn(s.eng?'Звільнити':'Найняти',()=>hireEng(),s.eng?'':'go')}</div>`;
- return{html:h,sig:''+Math.floor(s.xp)+s.eng+Math.round(s.money/1e5)};});}
+ return{html:h,sig:''+Math.floor(s.xp)+s.eng+Math.round(s.money/1e5)};},true);}
 // --- аварії ---
 function showAlarms(){openWin('Аварії',()=>{const L=brokenList(s);let h=L.length?L.map(b=>`<div class="row sl"><div class="t"><b>${esc(b.n)}</b><small>${esc(b.f?b.f.n:'')}</small></div>${btn(b.part?'Деталь':'Ремонт '+fmt(b.c),()=>{b.act();},'go')}</div>`).join(''):'<p style="color:#62d26f">Аварій немає.</p>';
  if(L.length)h+=`<div class="btns">${btn('Ремонтувати все',()=>repairAll(),'go')}</div>`;
  if(s.parts.length)h+='<div class="h3">Деталі в дорозі</div>'+s.parts.map(p=>{const o=s.objs.find(x=>x.id===p.id);return `<div class="row sl"><div class="t"><b>${o?esc(name(o)):''}</b><small>${partStage(p)}, ще ≈${Math.ceil(p.left/24)} дн</small></div></div>`;}).join('');
  return{html:h,sig:L.map(b=>b.n).join()+s.parts.map(p=>Math.ceil(p.left/24)).join()};});}
 // --- меню ---
-function showMenu(){openWin('Меню',()=>({html:`<div class="btns" style="flex-direction:column">${btn(SND.on?'Звук: увімк.':'Звук: вимк.',()=>{SND.on=!SND.on;try{localStorage.setItem('biogas6-snd',SND.on?'1':'0');}catch(e){}})}${btn('Як грати',()=>showHelp())}${btn('Нова гра',()=>{closeWin();showStart(true);},'rd')}<a class="sl" style="padding:9px 10px;color:inherit;text-decoration:none;display:block" href="../">Усі версії гри</a></div>
- <p class="note">Збереження автоматичне, раз на добу гри. Сид заводу: ${s.seed}.</p>`,sig:''+SND.on}));}
+function showMenu(){openWin('Меню',()=>({html:`<div class="btns" style="flex-direction:column">${btn(SND.on?'Звук: увімк.':'Звук: вимк.',()=>{SND.on=!SND.on;try{localStorage.setItem('biogas6-snd',SND.on?'1':'0');}catch(e){}})}${btn('Як грати',()=>showHelp())}${btn('Книга рекордів',()=>showRecords())}${btn('Нова гра',()=>{closeWin();showStart(true);},'rd')}<a class="sl" style="padding:9px 10px;color:inherit;text-decoration:none;display:block" href="../">Усі версії гри</a></div>
+ <p class="note">Збереження автоматичне, раз на добу гри. Сид заводу: ${s.seed}.</p>`,sig:''+SND.on}),true);}
 function showHelp(){openWin('Як грати',()=>({html:`<p>Ти оператор біогазового заводу. Будуєш його з окремих об’єктів, кожен налаштовуєш сам, і тримаєш біологію живою.</p>
 <div class="h3">Будівництво</div><p>Молоток унизу. Обери об’єкт, налаштуй комплектацію стрілками ‹ ›, домовся з АС-Інжгруп і постав на майданчик. Мінімальний завод: траншея, навантажувач, дозатор, ферментер, КГУ, трансформаторна підстанція, насосна, лагуна, факел.</p>
 <div class="h3">Ферментер</div><p>Об’єм, дах, контури обігріву, кількість і тип мішалок, утеплення, піногасіння, повітря і датчики змінюють ціну й поведінку. Мало контурів — узимку не нагрієш. Мало мішалок — росте кірка.</p>
 <div class="h3">Автоматика</div><p>Рівень 0–4 в операторській. Чим вищий, тим більше завод робить сам: температура, пуски КГУ, ціни РДН, ТО.</p>
 <div class="h3">Час</div><p>Годинник унизу: пауза, ×1, ×4, ×24, ×72. Будь-яка червона аварія повертає ×1.</p>
 <div class="h3">Огляд і склад</div><p>Лупа — тапни об’єкт і подивись його стан. Рюкзак — склад: сода, піногасник, ремкомплекти. Ремкомплект на складі знімає очікування імпортної деталі.</p>
-<div class="h3">Керування</div><p>Тягни карту пальцем, щипок або коліщатко — масштаб. Тап по об’єкту — оператор іде туди і відкривається картка.</p>`}));}
+<div class="h3">Керування</div><p>Тягни карту пальцем, щипок або коліщатко — масштаб. Тап по об’єкту — оператор іде туди і відкривається картка.</p>`}),true);}
 // --- HUD ---
 const BUFF=[['frost','frost','bad','Мороз: мінус 12 до прогнозу'],['heatw','sun','warn','Спека'],['foam','foam','warn','Ферментери пінляться'],['sour','acid','warn','Кислий силос'],['poultry','chick','warn','Курячий послід: H2S росте'],['gridCap','grid','warn','Укренерго обмежило видачу'],['blackout','bolt','bad','Блекаут'],['rain','rain','warn','Дощі: поля не приймають дигестат'],['storm','wind','warn','Буря'],['gts','gts','warn','ГТС обмежила біометан']];
 let hudSig='';
@@ -1074,7 +1102,9 @@ function hud(){const F=all(s,'ferm');const hp=F.length?F.reduce((a,o)=>a+healthO
  const bs=BUFF.filter(b=>s.ev[b[0]]>0).map(b=>[b[1],b[2],b[3]]);if(s.drought)bs.push(['dry','warn','Посуха: урожай −40 %']);if(s.noPower&&s.objs.length)bs.push(['bolt','bad','Немає живлення: мішалки й насоси стоять']);
  const nb=s.objs.filter(o=>o.st==='build').length+s.q.length;if(nb)bs.push(['crane','ok','Будується: '+nb]);
  const sig=bs.map(b=>b[0]+b[2]).join();if(sig!==hudSig){hudSig=sig;$('buffs').innerHTML=bs.map(b=>`<button class="${b[1]}" data-t="${esc(b[2])}"><img class="i" src="${icon(b[0],2)}" alt=""></button>`).join('');}
- $('b-bag').querySelector('b').textContent=invUsed(s)?invUsed(s):'';}
+ $('b-bag').querySelector('b').textContent=invUsed(s)?invUsed(s):'';
+ const na=advise().filter(a=>a.l==='bad').length;const jb=$('b-jr');let dot=jb.querySelector('em');if(!dot){dot=document.createElement('em');jb.appendChild(dot);}dot.textContent=na||'';dot.hidden=!na;
+ $('dt').textContent=s.plant+' · '+$('dt').textContent;}
 $('buffs').onclick=e=>{const b=e.target.closest('[data-t]');if(b)toast(b.dataset.t);};
 // --- кнопки ---
 function setIcons(){$('b-jr').innerHTML=`<img class="i" src="${icon('book',3)}">`;$('b-menu').innerHTML=`<img class="i" src="${icon('menu',3)}">`;
@@ -1094,27 +1124,52 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.code===
  if(e.key>='1'&&e.key<='4')setSpeed(SPEEDS[+e.key]);if(e.key==='Escape'){closeWin();if(ghost){ghost=null;$('place').hidden=true;}}if(e.key==='+'||e.key==='=')zoom(1);if(e.key==='-')zoom(-1);});
 // --- збереження ---
 function save(){try{localStorage.setItem(KEY,JSON.stringify(s));}catch(e){}}
-function load(){try{const t=localStorage.getItem(KEY);if(!t)return null;const st=JSON.parse(t);return st&&st.v===6?st:null;}catch(e){return null;}}
+function load(){try{const t=localStorage.getItem(KEY);if(!t)return null;const st=JSON.parse(t);if(!st||st.v!==6)return null;const d=newGame('scratch','AAA-AAA-AAA');for(const k of['name','plant','goal','goals','ys','nBad','nFix','cleanD','maxLoan'])if(st[k]==null)st[k]=d[k];if(!st.ys.length)st.ys=[snap(st)];return st;}catch(e){return null;}}
+// --- рекорди ---
+const RKEY='biogas-records-6';
+function getRec(){try{return JSON.parse(localStorage.getItem(RKEY)||'[]');}catch(e){return[];}}
+function addRec(st,res){const L=getRec();const sn=snap(st);L.push({n:st.name,p:st.plant,seed:st.seed,mode:st.mode,res,y:Math.round(day(st)/365*10)/10,cap:Math.round(capital(st)),mwh:Math.round(st.kwh/1000),bm:Math.round(st.bmTot),r:rank(st),g:Object.keys(st.goals).length,at:new Date().toLocaleDateString('uk-UA')});
+ L.sort((a,b)=>b.cap-a.cap);try{localStorage.setItem(RKEY,JSON.stringify(L.slice(0,50)));}catch(e){}return L.findIndex(x=>x.seed===st.seed&&x.n===st.name&&x.cap===Math.round(capital(st)))+1;}
+function recHtml(hl){const L=getRec();if(!L.length)return '<p class="note">Поки порожньо. Рекорд записується, коли кампанія з п’яти років закінчується або завод банкрутує.</p>';
+ return L.slice(0,20).map((r,i)=>`<div class="row sl" style="${i+1===hl?'outline:2px solid #ffe14d':''}"><div class="big" style="width:34px;color:${i<3?'#ffe14d':'#b4b2a4'}">${i+1}</div><div class="t"><b>${esc(r.n)} · ${esc(r.p)}</b><small>${r.res==='bank'?'Банкрутство':r.res==='done'?'Кампанія 5 років':'Вільна гра'} · ${String(r.y).replace('.',',')} р. · ${fmt(r.mwh)} МВт·год${r.bm?' · '+fmt(r.bm)+' м³ біометану':''} · рів. ${r.r} · завдань ${r.g}</small><small>Сид ${r.seed} · ${r.mode==='quick'?'швидкий старт':'з нуля'} · ${r.at}</small></div><div class="pr">${fM(r.cap)}</div></div>`).join('');}
+function showRecords(hl,back){openWin('Книга рекордів',()=>({html:`<p class="note">Місце рахується за капіталом: каса − кредит + 70 % вартості заводу. Записи зберігаються на цьому пристрої. Щоб змагатися з колегами чесно, грайте з однаковим сидом.</p>`+recHtml(hl)+(back?`<div class="btns">${btn('Назад',back)}</div>`:''),sig:'r'}),true);}
+// --- річний звіт і кінець гри ---
+function showYear(i){const a=s.ys[i-1],b=s.ys[i];if(!a||!b)return;const d=(k)=>b[k]-a[k];
+ openWin('Рік '+i+' завершено',()=>({html:`<div class="kv"><span>Вироблено електрики</span><b>${fmt(d('kwh')/1000)} МВт·год</b>${d('bm')?`<span>Біометан</span><b>${fmt(d('bm'))} м³</b>`:''}<span>Виручка</span><b>${fM(d('rev'))}</b><span>Капітал</span><b class="${d('cap')>=0?'ok':'bad'}">${fM(b.cap)} (${d('cap')>=0?'+':''}${fM(d('cap'))})</b><span>Каса / кредит</span><b>${fM(b.money)} / ${fM(b.loan)}</b><span>Червоних аварій</span><b>${d('bad')}</b><span>Ремонтів</span><b>${d('fix')}</b><span>Завдань виконано</span><b>${Object.keys(s.goals).length} з ${GOALS.length}</b></div>
+ <p>${d('cap')>=0?'Капітал росте. Власник задоволений.':'Капітал упав. Подивись фінанси в журналі: що з’їдає гроші.'}${s.goal==='5y'&&i<5?' До кінця кампанії '+(5-i)+' '+pl(5-i,'рік','роки','років')+'.':''}</p><div class="btns">${btn('Далі',()=>closeWin(),'go')}</div>`,sig:'y'}),true);}
+function showEnd(){const bank=!s.done;if(!s.recPlace)s.recPlace=s.goal==='5y'||bank?addRec(s,bank?'bank':'done'):0;const place=s.recPlace;SFX(bank?'alarm':'done');
+ openWin(bank?'Банкрутство':'Кампанію завершено',()=>({html:`<p>${bank?'Банк забрав завод за борги.':'П’ять років позаду. Ось підсумок, '+esc(s.name)+'.'}</p><div class="kv"><span>Завод</span><b>${esc(s.plant)}</b><span>Капітал</span><b class="big" style="color:#ffe14d">${fM(capital(s))}</b><span>Електрика</span><b>${fmt(s.kwh/1000)} МВт·год</b><span>Біометан</span><b>${fmt(s.bmTot)} м³</b><span>Рівень оператора</span><b>${rank(s)}</b><span>Завдань</span><b>${Object.keys(s.goals).length} з ${GOALS.length}</b><span>Місце в книзі рекордів</span><b>${place}</b></div>
+ <div class="btns">${btn('Книга рекордів',()=>showRecords(place,()=>showEnd2()))}${bank?'':btn('Грати далі без рекорду',()=>{s.goal='free';s.over=false;closeWin();},'go')}${btn('Нова гра',()=>{closeWin();showStart(true);},'rd')}</div>`,sig:'e'}),true,()=>{});}
+function showEnd2(){s.endShown=false;}
 // --- старт ---
-function showStart(again){const el=$('start');el.hidden=false;running=false;const sv=!again&&load();
+function showStart(again){const el=$('start');el.hidden=false;running=!!s;const sv=!again&&load();let nm='',pn='';try{nm=localStorage.getItem('biogas6-name')||'';pn=localStorage.getItem('biogas6-plant')||'';}catch(e){}
  $('startb').innerHTML=`<h1>Біогаз-тайкун</h1><p class="note">Версія 6 · піксельний завод з окремих об’єктів</p>
- <p>Будуй біогазовий завод з окремих об’єктів, налаштовуй кожен ферментер і тримай біологію живою.</p>
- ${sv?`<div class="btns"><button class="sl go" id="st-cont" style="width:100%">Продовжити: ${esc(dstr(sv))}</button></div>`:''}
- <div class="btns"><button class="sl ${sv?'':'go'}" id="st-quick" style="flex:1">Швидкий старт</button><button class="sl" id="st-new" style="flex:1">З нуля</button></div>
- <p class="note">Швидкий старт: готова перша черга на 1 МВт і кредит 110 млн. З нуля: порожній майданчик і 60 млн.</p>
- <p><label class="note">Сид заводу, за бажанням: однаковий сид дає однакові події</label><input id="st-seed" maxlength="11" placeholder="${newSeed()}"></p>`;
+ ${sv?`<div class="btns"><button class="sl go" id="st-cont" style="width:100%">Продовжити: ${esc(sv.name)}, ${esc(dstr(sv))}</button></div>`:''}
+ <p><label class="note">Ім’я оператора</label><input id="st-name" maxlength="18" value="${esc(nm)}" placeholder="Оператор" style="text-transform:none"></p>
+ <p><label class="note">Назва заводу</label><input id="st-plant" maxlength="22" value="${esc(pn)}" placeholder="Біогаз-1" style="text-transform:none"></p>
+ <div class="btns"><button class="sl on" id="st-5y" style="flex:1">Кампанія 5 років</button><button class="sl" id="st-free" style="flex:1">Вільна гра</button></div>
+ <div class="btns"><button class="sl go" id="st-quick" style="flex:1">Швидкий старт</button><button class="sl go" id="st-new" style="flex:1">З нуля</button></div>
+ <p class="note">Швидкий старт: готова перша черга на 1 МВт і кредит 80 млн. З нуля: порожній майданчик і 60 млн. У кампанії рекорд записується через 5 років гри.</p>
+ <p><label class="note">Сид заводу, за бажанням. Однаковий сид — однакові ціни й події: так змагаються з колегами.</label><input id="st-seed" maxlength="11" placeholder="${newSeed()}"></p>
+ <div class="btns"><button class="sl" id="st-rec" style="flex:1">Книга рекордів</button>${again&&s?'<button class="sl" id="st-back" style="flex:1">Назад до гри</button>':''}</div>`;
+ let goal='5y';$('st-5y').onclick=()=>{goal='5y';$('st-5y').classList.add('on');$('st-free').classList.remove('on');};$('st-free').onclick=()=>{goal='free';$('st-free').classList.add('on');$('st-5y').classList.remove('on');};
  const seed=()=>{const v=$('st-seed').value.trim().toUpperCase();return/^[A-Z]{3}-[A-Z]{3}-[A-Z]{3}$/.test(v)?v:null;};
+ const names=()=>{const n=$('st-name').value.trim()||'Оператор',p=$('st-plant').value.trim()||'Біогаз-1';try{localStorage.setItem('biogas6-name',n);localStorage.setItem('biogas6-plant',p);}catch(e){}return[n,p];};
  const go=st=>{s=st;el.hidden=true;running=true;bgKey='';op.x=12;op.y=20;op.path=[];ld.on=false;const c=s.objs.find(o=>o.t==='ctrl');if(c){op.x=c.x+1;op.y=c.y+c.h;}
-  logDirty=true;fit();defaultCam();hud();setSpeed(1);if(!st.log.length){LOG('',st.mode==='quick'?'Завод на 1 МВт у роботі. Ферментери 40 °C, КГУ працює.':'Порожній майданчик. Молоток унизу: будуй перший об’єкт.');}save();};
+  logDirty=true;fit();defaultCam();hud();setSpeed(1);closeWin();if(!st.log.length){LOG('',st.mode==='quick'?'Завод на 1 МВт у роботі. Ферментери 40 °C, КГУ працює.':'Порожній майданчик. Молоток унизу: будуй перший об’єкт.');}save();};
  if(sv)$('st-cont').onclick=()=>go(sv);
- $('st-quick').onclick=()=>go(newGame('quick',seed()));$('st-new').onclick=()=>go(newGame('scratch',seed()));}
+ $('st-quick').onclick=()=>{const[n,p]=names();go(newGame('quick',seed(),n,p,goal));};$('st-new').onclick=()=>{const[n,p]=names();go(newGame('scratch',seed(),n,p,goal));};
+ $('st-rec').onclick=()=>{el.hidden=true;showRecords(0,()=>{closeWin();showStart(again);});};
+ if($('st-back'))$('st-back').onclick=()=>{el.hidden=true;};}
 // --- головний цикл ---
 let lastDay=-1,hudT=0;
 function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;phase++;
- if(running&&s){if(speed>0&&!s.over){acc+=dt*speed;let n=0;while(acc>=1&&n<12){tick(s);acc-=1;n++;if(speed===0)break;}if(acc>3)acc=0;}
+ if(running&&s){const sp=(winFn&&winPause)||ghost||!$('start').hidden?0:speed;if(sp>0&&!s.over){acc+=dt*sp;let n=0;while(acc>=1&&n<12){tick(s);acc-=1;n++;if(speed===0||s.yearRep!=null||s.over)break;}if(acc>3)acc=0;}
   moveLoader(dt);
   if(day(s)!==lastDay){lastDay=day(s);save();}
-  hudT+=dt;if(hudT>.25){hudT=0;hud();renderWin();}drawLog();}
+  hudT+=dt;if(hudT>.25){hudT=0;hud();renderWin();}drawLog();
+  if(s.yearRep!=null&&!winPause){const y=s.yearRep;s.yearRep=null;showYear(y);}
+  if(s.over&&!s.endShown&&!winPause){s.endShown=true;save();showEnd();}}
  if(s){drawWorld(dt);cx.fillStyle='#000';cx.fillRect(0,0,cv.width,cv.height);cx.imageSmoothingEnabled=false;
   const sx=Math.round(-cam.x*cam.sc),sy=Math.round(-cam.y*cam.sc);cx.drawImage(wc,sx,sy,WW*cam.sc,WH*cam.sc);}
  requestAnimationFrame(frame);}
